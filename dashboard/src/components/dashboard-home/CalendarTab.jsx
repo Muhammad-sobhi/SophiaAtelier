@@ -39,8 +39,8 @@ const VIEW_MODES = [
 ];
 const dressLabel = (ev) => [ev.dress_code, ev.dress_name].filter(Boolean).join(' · ');
 const eventTitle = (ev, viewMode) => (viewMode === 'dresses' ? dressLabel(ev) : ev.client_name);
-// Calendar cells are narrow: the dresses view shows the code there (full name in the tooltip and day popup)
-const chipLabel = (ev, viewMode) => (viewMode === 'dresses' ? ev.dress_code || ev.dress_name : ev.client_name);
+// Calendar cells show the dress name in the dresses view (code + name in the tooltip and day popup)
+const chipLabel = (ev, viewMode) => (viewMode === 'dresses' ? ev.dress_name || ev.dress_code : ev.client_name);
 const eventSubtitle = (ev, viewMode) => (viewMode === 'dresses' ? ev.client_name : dressLabel(ev));
 
 const weekDaysAr = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
