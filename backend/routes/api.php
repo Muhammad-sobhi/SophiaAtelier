@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CalendarController;
+use App\Http\Controllers\Api\SalesTargetController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\DressController;
@@ -218,6 +219,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/employee-loans', [EmployeeLoanController::class, 'store']);
         Route::put('/employee-loans/{employeeLoan}', [EmployeeLoanController::class, 'update']);
         Route::delete('/employee-loans/{employeeLoan}', [EmployeeLoanController::class, 'destroy']);
+    });
+
+    // Sales targets: ranking and bonuses (attendance/payroll page and reports), managed with sales_targets.manage
+    Route::get('/sales-targets/my-progress', [SalesTargetController::class, 'myProgress']);
+    Route::middleware('permission:/dashboard/attendance,/dashboard/reports')->group(function () {
+        Route::get('/sales-targets/report', [SalesTargetController::class, 'report']);
+        Route::get('/sales-targets/plans', [SalesTargetController::class, 'plans']);
+    });
+    Route::middleware('permission:sales_targets.manage')->group(function () {
+        Route::post('/sales-targets/plans', [SalesTargetController::class, 'savePlan']);
+        Route::delete('/sales-targets/plans/{plan}', [SalesTargetController::class, 'destroyPlan']);
+        Route::put('/sales-targets/employees/{employee}', [SalesTargetController::class, 'setEnabled']);
+        Route::post('/sales-targets/adjustments', [SalesTargetController::class, 'storeAdjustment']);
+        Route::delete('/sales-targets/adjustments/{adjustment}', [SalesTargetController::class, 'destroyAdjustment']);
+        Route::post('/sales-targets/settle', [SalesTargetController::class, 'settle']);
     });
 
     Route::apiResource('leave-requests', LeaveRequestController::class)->middleware('permission:/dashboard/attendance');

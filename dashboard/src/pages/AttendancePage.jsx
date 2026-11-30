@@ -20,6 +20,7 @@ import PaySalaryModal from '@/components/payroll/PaySalaryModal';
 import ReceiptPicker from '@/components/payroll/ReceiptPicker';
 import PieceEntryModal from '@/components/payroll/PieceEntryModal';
 import PayrollTable from '@/components/payroll/PayrollTable';
+import SalesTargetsTab from '@/components/sales-targets/SalesTargetsTab';
 import { PAYMENT_METHODS } from '@/components/manufacturing/shared';
 import { cycleLabel, periodLabel } from '@/lib/payroll';
 
@@ -276,6 +277,7 @@ export default function AttendancePage() {
   const [employees, setEmployees] = useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [canManagePayroll, setCanManagePayroll] = useState(false);
+  const [canManageTargets, setCanManageTargets] = useState(false);
 
   // Attendance Tab State
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
@@ -331,6 +333,7 @@ export default function AttendancePage() {
         const admin = user.role === 'admin' || user.permissions?.includes('*');
         setIsAdmin(admin);
         setCanManagePayroll(admin || user.permissions?.includes('payroll.manage'));
+        setCanManageTargets(admin || user.permissions?.includes('sales_targets.manage'));
       } catch (e) {}
     }
 
@@ -666,6 +669,13 @@ export default function AttendancePage() {
             }>
             
             حساب الرواتب والمستحقات
+          </button>
+          <button
+            onClick={() => setActiveTab('targets')}
+            className={`flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer text-center ${
+            activeTab === 'targets' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-800'}`
+            }>
+            تارجت المبيعات
           </button>
         </div>
       </div>
@@ -1023,6 +1033,9 @@ export default function AttendancePage() {
         </div>
       }
 
+      {/* Tab 4: Sales targets */}
+      {activeTab === 'targets' && <SalesTargetsTab employees={employees} canManage={canManageTargets} />}
+
       {/* Leave Request Modal */}
       {isLeaveModalOpen &&
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs text-slate-700">
@@ -1239,6 +1252,33 @@ export default function AttendancePage() {
                   </div>
                 )}
               </div>
+
+              {/* Sales target bonus of the months paid with this period */}
+              {selectedPayslip.sales_bonus_details?.length > 0 && (
+                <div className="bg-emerald-50/50 border border-emerald-200 p-3.5 rounded-2xl space-y-1.5">
+                  <p className="font-extrabold text-emerald-700 text-[11px]">مكافأة التارجت:</p>
+                  {selectedPayslip.sales_bonus_details.map((b) => (
+                    <div key={b.month} className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-emerald-700">
+                          شهر {b.month} · {b.conversions} تسليم{b.tier ? '' : ' (لم يصل لأول شريحة)'}{b.locked ? ' · مقفولة' : ''}
+                        </span>
+                        <span className="font-bold text-emerald-700">{b.tier_bonus.toLocaleString()} ج.م</span>
+                      </div>
+                      {b.adjustments.map((a) => (
+                        <div key={a.id} className="flex justify-between text-[11px]">
+                          <span className="text-emerald-600">{a.reason}</span>
+                          <span className={`font-bold ${a.amount < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{a.amount.toLocaleString()} ج.م</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                  <div className="flex justify-between text-[11px] border-t border-emerald-200 pt-1 mt-1">
+                    <span className="font-bold text-emerald-700">إجمالي المكافأة:</span>
+                    <span className={`font-extrabold ${selectedPayslip.sales_bonus < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{selectedPayslip.sales_bonus.toLocaleString()} ج.م</span>
+                  </div>
+                </div>
+              )}
 
               {/* Loan Deductions Section */}
               {selectedPayslip.loan_deduction > 0 && (

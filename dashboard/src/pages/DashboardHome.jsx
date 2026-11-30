@@ -6,6 +6,7 @@ import BridesTab from '@/components/dashboard-home/BridesTab';
 import DressesTab from '@/components/dashboard-home/DressesTab';
 import CalendarTab from '@/components/dashboard-home/CalendarTab';
 import { BrideJourneyPopup } from '@/components/bride-journey/BrideJourneyPopup';
+import SalesProgressCard from '@/components/sales-targets/SalesProgressCard';
 
 const STAGES = [
   { id: 'all', label: 'كافة المراحل', dotColor: null },
@@ -214,6 +215,8 @@ export default function DashboardPage() {
           </button>
         </div>
       </div>
+
+      <SalesProgressCard />
 
       {/* Main Views Container */}
       <div className="min-h-[500px]">

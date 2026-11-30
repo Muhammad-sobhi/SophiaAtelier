@@ -29,6 +29,7 @@ class EmployeeResource extends JsonResource
             $data['pay_type'] = $this->pay_type;
             $data['piece_rate'] = $this->piece_rate;
             $data['attendance_deductions'] = $this->attendance_deductions;
+            $data['sales_target_enabled'] = (bool) $this->sales_target_enabled;
             $data['pay_cycle'] = $this->pay_cycle;
             $data['pay_cycle_days'] = $this->pay_cycle_days;
             $data['notes'] = $this->notes;

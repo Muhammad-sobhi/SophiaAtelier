@@ -21,6 +21,7 @@ use Illuminate\Validation\ValidationException;
  * Absences, unpaid leave, missing shift hours and the period's loans are deducted; overtime is added.
  * Pay type per_piece / both: the pieces recorded in the period (pieces x rate) are added; per_piece has no daily rate.
  * With attendance_deductions off, only loans are deducted.
+ * Sales target bonuses (SalesTargetService) of the months ending in the period are added, and locked when it is paid.
  * Paying a period writes a "salary" expense, so it shows in the finance page.
  */
 class PayrollService
@@ -32,6 +33,10 @@ class PayrollService
 
     // A Saturday: weekly periods run Saturday -> Friday
     private const WEEK_ANCHOR = '2000-01-01';
+
+    public function __construct(private SalesTargetService $salesTargets)
+    {
+    }
 
     public function cycleDays(Employee $employee): int
     {
@@ -200,12 +205,16 @@ class PayrollService
         $totalPieces = (int) $pieceEntries->sum('pieces');
         $piecesPay = round((float) $pieceEntries->sum('amount'), 2);
 
+        // Sales target bonus of the months whose last day falls in the period (adjustments may make it negative)
+        $salesBonuses = $this->salesTargets->periodBonuses($employee, $start, $end);
+        $salesBonus = round(array_sum(array_column($salesBonuses, 'total')), 2);
+
         $unexcusedAbsenceDeduction = $deductAttendance ? round($absentDays * $dailyRate, 2) : 0.0;
         $unpaidLeaveDeduction = $deductAttendance ? round($unpaidLeaveDays * $dailyRate, 2) : 0.0;
         $shortageDeduction = $deductAttendance ? round($shortageHours * $hourlyRate, 2) : 0.0;
         $totalDeductions = round($unexcusedAbsenceDeduction + $unpaidLeaveDeduction + $shortageDeduction + $loanDeduction, 2);
         $overtimePay = round($totalOvertimeHours * $hourlyRate * self::OVERTIME_FACTOR, 2);
-        $netSalary = round(max(0, $cycleSalary + $piecesPay - $totalDeductions + $overtimePay), 2);
+        $netSalary = round(max(0, $cycleSalary + $piecesPay + $salesBonus - $totalDeductions + $overtimePay), 2);
 
         $payments = EmployeeSalaryPayment::where('employee_id', $employee->id)
             ->where('period', $key)
@@ -217,7 +226,7 @@ class PayrollService
 
         // Nothing to pay and nothing recorded: leave the employee out
         $hasActivity = $attendances->isNotEmpty() || $leaves->isNotEmpty() || $loans->isNotEmpty()
-            || $payments->isNotEmpty() || $pieceEntries->isNotEmpty();
+            || $payments->isNotEmpty() || $pieceEntries->isNotEmpty() || $salesBonus != 0;
         $paidByPiece = $payType !== 'daily' && (float) $employee->piece_rate > 0;
         if ($dailyRate <= 0 && !$paidByPiece && !$hasActivity) {
             return null;
@@ -249,6 +258,8 @@ class PayrollService
                 'amount' => (float) $e->amount,
                 'notes' => $e->notes,
             ])->values()->all(),
+            'sales_bonus' => $salesBonus,
+            'sales_bonus_details' => $salesBonuses,
             'present_days' => $presentDays,
             'absent_days' => $absentDays,
             'paid_leave_days' => $paidLeaveDays,
@@ -327,6 +338,9 @@ class PayrollService
                 'notes' => $data['notes'] ?? null,
                 'paid_by' => $userId,
             ]);
+
+            // The bonus of the period's months is now paid: later changes become a difference for the manager
+            $this->salesTargets->lockPeriod($employee, $period['start'], $period['end'], $period['key']);
 
             // The period's loans are deducted from this salary
             EmployeeLoan::where('employee_id', $employee->id)
@@ -417,6 +431,7 @@ class PayrollService
                 EmployeeLoan::where('employee_id', $employee->id)
                     ->where('deduction_month', $period['key'])
                     ->update(['deducted_from_salary' => false, 'deduction_month' => null]);
+                $this->salesTargets->unlockPeriod($employee, $period['key']);
             }
 
             ActivityLogger::log('إلغاء صرف راتب موظف', 'Employee', $employee->id, [

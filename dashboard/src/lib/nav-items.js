@@ -54,7 +54,8 @@ export const PERMISSION_PAGES = [
 
 // Actions beyond page access; the API enforces them too (admins always have them)
 export const PERMISSION_ACTIONS = [
-{ key: 'payroll.manage', label: 'صرف الرواتب وتسجيل السلف', hint: 'من صفحة الحضور والرواتب، ويُسجَّل الصرف في المالية' }];
+{ key: 'payroll.manage', label: 'صرف الرواتب وتسجيل السلف', hint: 'من صفحة الحضور والرواتب، ويُسجَّل الصرف في المالية' },
+{ key: 'sales_targets.manage', label: 'إدارة تارجت المبيعات', hint: 'الشرائح، تفعيل الموظفين، وتعديل المكافآت من صفحة الحضور والرواتب' }];
 
 
 const isFullAccess = (user) => user.role === 'admin' || user.role === 'owner' || user.permissions?.includes('*');
