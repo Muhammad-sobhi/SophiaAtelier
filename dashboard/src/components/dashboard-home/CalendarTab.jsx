@@ -32,10 +32,21 @@ const monthNamesAr = [
 
 const pad = (n) => String(n).padStart(2, '0');
 
+// What each calendar item shows: the bride's name or the dress
+const VIEW_MODES = [
+  { id: 'brides', label: 'العرايس' },
+  { id: 'dresses', label: 'الفساتين' },
+];
+const dressLabel = (ev) => [ev.dress_code, ev.dress_name].filter(Boolean).join(' · ');
+const eventTitle = (ev, viewMode) => (viewMode === 'dresses' ? dressLabel(ev) : ev.client_name);
+// Calendar cells are narrow: the dresses view shows the code there (full name in the tooltip and day popup)
+const chipLabel = (ev, viewMode) => (viewMode === 'dresses' ? ev.dress_code || ev.dress_name : ev.client_name);
+const eventSubtitle = (ev, viewMode) => (viewMode === 'dresses' ? ev.client_name : dressLabel(ev));
+
 const weekDaysAr = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
 // Popup listing every event of a single day, grouped by event type
-function DayEventsModal({ date, events, onClose, onOpenClient }) {
+function DayEventsModal({ date, events, viewMode, onClose, onOpenClient }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
@@ -103,9 +114,9 @@ function DayEventsModal({ date, events, onClose, onOpenClient }) {
                   className={`w-full border rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-right cursor-pointer transition-all active:scale-[0.99] ${type.pill}`}
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-black truncate">{ev.client_name}</p>
-                    {ev.dress_name && (
-                      <p className="text-[11px] font-bold opacity-75 truncate">{ev.dress_name}</p>
+                    <p className="text-sm font-black truncate">{eventTitle(ev, viewMode)}</p>
+                    {eventSubtitle(ev, viewMode) && (
+                      <p className="text-[11px] font-bold opacity-75 truncate">{eventSubtitle(ev, viewMode)}</p>
                     )}
                   </div>
                   {ev.client_phone && (
@@ -132,6 +143,7 @@ export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState('all');
   const [selectedDate, setSelectedDate] = useState(null);
+  const [viewMode, setViewMode] = useState('brides');
 
   const currentYear = calDate.getFullYear();
   const currentMonth = calDate.getMonth() + 1; // 1-indexed
@@ -172,17 +184,19 @@ export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
     return () => { isMounted = false; };
   }, []);
 
-  // Events of the month after the type filter and the bride-name search, grouped by date
+  // Events of the month after the type filter and the search, grouped by date.
+  // Dresses view hides events with no dress (visits) and searches by dress name/code.
   const eventsByDate = useMemo(() => {
     const q = normalizeArabic(searchQuery);
     const grouped = {};
     events.forEach((ev) => {
       if (selectedType !== 'all' && ev.type !== selectedType) return;
-      if (q && !normalizeArabic(ev.client_name).includes(q)) return;
+      if (viewMode === 'dresses' && !dressLabel(ev)) return;
+      if (q && !normalizeArabic(eventTitle(ev, viewMode)).includes(q)) return;
       (grouped[ev.date] ||= []).push(ev);
     });
     return grouped;
-  }, [events, selectedType, searchQuery]);
+  }, [events, selectedType, searchQuery, viewMode]);
 
   const availableMonths = useMemo(() => {
     const list = months.map((m) => ({
@@ -260,13 +274,28 @@ export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
             </div>
           </div>
 
-          {/* Search (by bride name only) */}
+          {/* View mode + search (by bride name, or by dress in the dresses view) */}
           <div className="flex items-center gap-2 w-full md:w-auto flex-wrap sm:flex-nowrap">
+            <div className="flex items-center bg-slate-100 rounded-full p-0.5 flex-shrink-0" role="group" aria-label="طريقة العرض">
+              {VIEW_MODES.map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setViewMode(mode.id)}
+                  aria-pressed={viewMode === mode.id}
+                  className={`px-3 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                    viewMode === mode.id ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-800'
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
             <div className="relative flex-1 sm:w-60">
               <input
                 type="text"
-                placeholder="بحث باسم العروس..."
-                aria-label="بحث باسم العروس"
+                placeholder={viewMode === 'dresses' ? 'بحث باسم أو كود الفستان...' : 'بحث باسم العروس...'}
+                aria-label={viewMode === 'dresses' ? 'بحث باسم أو كود الفستان' : 'بحث باسم العروس'}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-8 pr-9 py-2 bg-slate-50/90 hover:bg-white focus:bg-white border border-slate-200 rounded-full text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder:text-slate-400 text-slate-700 shadow-2xs"
@@ -407,9 +436,9 @@ export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
                           type="button"
                           onClick={(e) => { e.stopPropagation(); onOpenClient(ev.client_id); }}
                           className={`flex-shrink-0 min-h-[26px] h-[26px] text-[10px] font-extrabold px-2 py-1 text-center sm:text-right rounded-xl w-full truncate transition-all duration-150 active:scale-95 border cursor-pointer shadow-2xs flex items-center justify-between gap-1 ${type?.pill || ''}`}
-                          title={`${ev.client_name} (${type?.label || ev.type})${ev.dress_name ? ` - ${ev.dress_name}` : ''}`}
+                          title={`${eventTitle(ev, viewMode)} (${type?.label || ev.type})${eventSubtitle(ev, viewMode) ? ` - ${eventSubtitle(ev, viewMode)}` : ''}`}
                         >
-                          <span className="truncate flex-1 text-right">{ev.client_name}</span>
+                          <span className="truncate flex-1 text-right">{chipLabel(ev, viewMode)}</span>
                           {selectedType === 'all' && type && (
                             <span className="text-[8.5px] font-bold opacity-70 flex-shrink-0">{type.short}</span>
                           )}
@@ -428,6 +457,7 @@ export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
         <DayEventsModal
           date={selectedDate}
           events={eventsByDate[selectedDate] || []}
+          viewMode={viewMode}
           onClose={() => setSelectedDate(null)}
           onOpenClient={onOpenClient}
         />

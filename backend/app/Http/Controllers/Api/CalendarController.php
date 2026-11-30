@@ -84,6 +84,7 @@ class CalendarController extends Controller
                 'client_phone' => $booking->client->phone ?? '',
                 'booking_id' => $booking->id,
                 'dress_name' => $booking->dress->name ?? null,
+                'dress_code' => $booking->dress->code ?? null,
                 'event_date' => $eventDate,
                 'status' => $booking->status,
             ];
@@ -129,13 +130,14 @@ class CalendarController extends Controller
                 'client_phone' => $visit->client->phone ?? '',
                 'booking_id' => null,
                 'dress_name' => null,
+                'dress_code' => null,
                 'event_date' => null,
                 'status' => $visit->status,
             ]);
         }
 
         $fittings = Fitting::whereHas('booking', fn ($q) => $q->where('status', '!=', 'cancelled')->whereHas('client'))
-            ->with(['booking.client:id,name,phone', 'booking.dress:id,name'])
+            ->with(['booking.client:id,name,phone', 'booking.dress:id,name,code'])
             ->where('status', '!=', 'cancelled')
             ->when($start, fn ($q) => $q->whereBetween('fitting_date', [$start, $endOfDay]))
             ->get();
@@ -154,6 +156,7 @@ class CalendarController extends Controller
                 'client_phone' => $fitting->booking->client->phone ?? '',
                 'booking_id' => $fitting->booking_id,
                 'dress_name' => $fitting->booking->dress->name ?? null,
+                'dress_code' => $fitting->booking->dress->code ?? null,
                 'event_date' => $dateOnly($fitting->booking->getRawOriginal('event_date')),
                 'status' => $fitting->status,
             ]);
