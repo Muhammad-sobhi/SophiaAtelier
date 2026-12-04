@@ -530,6 +530,27 @@ class ReportController extends Controller
             ->pluck('count', 'dress_id')
             ->toArray();
 
+        // 2b. Website requests: dresses a bride picked on the website's visit request, whether or not the staff
+        // later marked them tried. Dated by the day the request was sent, or by the bride's wedding date.
+        $websiteQuery = DB::table('visit_dresses')
+            ->join('visits', 'visit_dresses.visit_id', '=', 'visits.id')
+            ->where('visit_dresses.type', 'requested')
+            ->where('visits.source', 'website');
+        if ($byEvent) {
+            $websiteQuery->join('clients', 'visits.client_id', '=', 'clients.id')
+                ->when($fromDate, fn($q) => $q->whereDate('clients.wedding_date', '>=', $fromDate))
+                ->when($toDate, fn($q) => $q->whereDate('clients.wedding_date', '<=', $toDate));
+        } else {
+            $websiteQuery
+                ->when($fromDate, fn($q) => $q->whereDate('visits.created_at', '>=', $fromDate))
+                ->when($toDate, fn($q) => $q->whereDate('visits.created_at', '<=', $toDate));
+        }
+        $websiteCounts = $websiteQuery
+            ->groupBy('visit_dresses.dress_id')
+            ->select('visit_dresses.dress_id', DB::raw('count(distinct visits.id) as count'))
+            ->pluck('count', 'dress_id')
+            ->toArray();
+
         // 3. Current state of each dress from its open bookings
         $openStatuses = Dress::openBookingStatuses();
         $statusOf = fn(Dress $dress) => $dress->currentStatus($openStatuses);
@@ -569,7 +590,7 @@ class ReportController extends Controller
 
         $dressesList = $dressQuery->get();
 
-        $mapped = $dressesList->map(function ($d) use ($bookingCounts, $revenueMap, $triedCounts, $statusOf) {
+        $mapped = $dressesList->map(function ($d) use ($bookingCounts, $revenueMap, $triedCounts, $websiteCounts, $statusOf) {
             $bCount = $bookingCounts[$d->id] ?? 0;
             $rentalPrice = floatval($d->rental_price ?? 0);
             $rev = $revenueMap[$d->id] ?? ($bCount > 0 ? ($bCount * $rentalPrice) : 0);
@@ -585,6 +606,7 @@ class ReportController extends Controller
                 'status' => $statusOf($d),
                 'times_booked' => $bCount,
                 'times_tried' => $tCount,
+                'website_requests' => (int) ($websiteCounts[$d->id] ?? 0),
                 'total_revenue' => round($rev, 2),
             ];
         });
@@ -604,6 +626,13 @@ class ReportController extends Controller
                 }
                 return $a['total_revenue'] <=> $b['total_revenue'];
             })->values();
+        } elseif ($sort === 'website') {
+            $sorted = $mapped->sort(function ($a, $b) {
+                if ($b['website_requests'] !== $a['website_requests']) {
+                    return $b['website_requests'] <=> $a['website_requests'];
+                }
+                return strnatcasecmp((string)$a['code'], (string)$b['code']);
+            })->values();
         } else {
             $sorted = $mapped->sort(function ($a, $b) {
                 return strnatcasecmp((string)$a['code'], (string)$b['code']);
@@ -617,6 +646,7 @@ class ReportController extends Controller
             'total_bookings' => $sorted->sum('times_booked'),
             'total_revenue' => $sorted->sum('total_revenue'),
             'total_tried' => $sorted->sum('times_tried'),
+            'total_website_requests' => $sorted->sum('website_requests'),
             'dresses' => $sorted,
         ]);
     }

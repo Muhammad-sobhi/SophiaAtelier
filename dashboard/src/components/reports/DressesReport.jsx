@@ -22,7 +22,8 @@ export function DressesReport() {
   });
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('top'); // 'top' | 'all' | 'idle'
+  const [viewMode, setViewMode] = useState('top'); // 'top' | 'all' | 'idle' | 'website'
+  const showWebsite = viewMode === 'website';
   const [currentPage, setCurrentPage] = useState(1);
   const [perPage, setPerPage] = useState(15);
 
@@ -173,6 +174,15 @@ export function DressesReport() {
               >
                 كافة الفساتين
               </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('website')}
+                className={`px-3 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                  viewMode === 'website' ? 'bg-white text-sky-600 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                من الموقع 🌐
+              </button>
             </div>
 
             {/* Search */}
@@ -321,6 +331,9 @@ export function DressesReport() {
             <div className="flex items-center gap-4 text-[11px]">
               <span>إجمالي الحجوزات: <strong className="font-mono font-black text-indigo-700">{reportData.total_bookings}</strong></span>
               <span>مرات القياس: <strong className="font-mono font-black text-slate-700">{reportData.total_tried}</strong></span>
+              {showWebsite && (
+                <span>طلبات الموقع: <strong className="font-mono font-black text-sky-700">{reportData.total_website_requests || 0}</strong></span>
+              )}
               <span>الإيراد المحقق: <strong className="font-mono font-black text-emerald-700">{reportData.total_revenue.toLocaleString()} ج.م</strong></span>
             </div>
           </div>
@@ -377,6 +390,7 @@ export function DressesReport() {
                   <tr className="bg-slate-50/80 border-b border-slate-150 text-[10.5px] font-black text-slate-500">
                     <th className="py-3 px-3">الفستان</th>
                     <th className="py-3 px-3">الكود</th>
+                    {showWebsite && <th className="py-3 px-3 text-center">طلبات الموقع</th>}
                     <th className="py-3 px-3 text-center">مرات الحجز</th>
                     <th className="py-3 px-3 text-center">مرات القياس</th>
                     <th className="py-3 px-3 text-center">سعر الإيجار</th>
@@ -387,7 +401,7 @@ export function DressesReport() {
                 <tbody className="divide-y divide-slate-100 font-bold text-slate-700">
                   {paginatedList.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-slate-400 font-bold text-xs">
+                      <td colSpan={showWebsite ? 8 : 7} className="py-12 text-center text-slate-400 font-bold text-xs">
                         لا توجد فساتين مسجلة تطابق هذه الفترة أو الفلتر
                       </td>
                     </tr>
@@ -407,6 +421,11 @@ export function DressesReport() {
                           </div>
                         </td>
                         <td className="py-2.5 px-3 font-mono font-black text-rose-600">{dress.code}</td>
+                        {showWebsite && (
+                          <td className="py-2.5 px-3 text-center font-mono font-black text-sky-700">
+                            {dress.website_requests || 0}
+                          </td>
+                        )}
                         <td className="py-2.5 px-3 text-center font-mono font-black text-indigo-700">
                           {dress.times_booked}
                         </td>
@@ -480,8 +499,14 @@ export function DressesReport() {
                       </span>
                     </div>
 
-                    {/* Stats 4-Column Grid */}
-                    <div className="grid grid-cols-4 gap-1.5 text-center">
+                    {/* Stats Grid */}
+                    <div className={`grid ${showWebsite ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5 text-center`}>
+                      {showWebsite && (
+                        <div className="bg-sky-50/80 border border-sky-200 rounded-xl py-1 px-1">
+                          <span className="text-[9px] text-sky-800 block font-black">الموقع</span>
+                          <span className="font-mono font-black text-sky-700 text-xs">{dress.website_requests || 0}</span>
+                        </div>
+                      )}
                       <div className="bg-white border border-slate-150 rounded-xl py-1 px-1">
                         <span className="text-[9px] text-slate-400 block font-bold">مرات الحجز</span>
                         <span className="font-mono font-black text-indigo-700 text-xs">{dress.times_booked}</span>
