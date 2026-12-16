@@ -17,10 +17,16 @@ use Illuminate\Support\Facades\DB;
 class FinanceController extends Controller
 {
     // Finance page tabs: backend type/category values per tab; unlisted values fall into the default tab.
-    private const REVENUE_TABS = ['transfers' => ['transfer_in', 'capital_deposit']];
-    private const REVENUE_DEFAULT_TAB = 'shop';
+    // Shop money is split by moment: what is collected when the dress is delivered (the balance and the insurance
+    // held until it comes back), versus everything else (deposits of new bookings, fitting fees...).
+    private const REVENUE_TABS = [
+        'transfers' => ['transfer_in', 'capital_deposit'],
+        'deliveries' => ['balance', 'insurance', 'security_deposit', 'insurance_refund'],
+    ];
+    private const REVENUE_DEFAULT_TAB = 'bookings';
     private const EXPENSE_TABS = [
-        'operational' => ['salary', 'loan', 'operational', 'purchase', 'dress_purchase'],
+        'salaries' => ['salary', 'loan'],
+        'operational' => ['operational', 'purchase', 'dress_purchase'],
         'utilities' => ['cleaning', 'maintenance'],
         'transfers' => ['transfer_out', 'owner_withdrawal'],
         'manufacturing' => ManufacturingService::EXPENSE_CATEGORIES,
@@ -29,8 +35,10 @@ class FinanceController extends Controller
     private const EXPENSE_DEFAULT_TAB = 'other';
 
     private const TAB_LABELS = [
-        'shop' => 'مبيعات وحجوزات المحل',
-        'operational' => 'المشتريات والرواتب',
+        'deliveries' => 'تسليمات',
+        'bookings' => 'حجوزات جديدة',
+        'salaries' => 'الرواتب',
+        'operational' => 'المشتريات',
         'utilities' => 'المرافق والخدمات العامة',
         'transfers' => 'مناقلات وسحب وإيداع',
         'manufacturing' => 'التصنيع والخامات والموردين',
@@ -112,7 +120,7 @@ class FinanceController extends Controller
     private const FILTER_RULES = [
         'start_date' => 'nullable|date',
         'end_date' => 'nullable|date',
-        'tab' => 'nullable|string|in:all,shop,operational,utilities,transfers,manufacturing,fabrics,other',
+        'tab' => 'nullable|string|in:all,deliveries,bookings,salaries,operational,utilities,transfers,manufacturing,fabrics,other',
         'payment_method' => 'nullable|string|max:50',
         'search' => 'nullable|string|max:100',
         // income | insurance | operating | capital | unclassified (see FinanceService): the rows behind each summary figure
@@ -181,15 +189,22 @@ class FinanceController extends Controller
         $expenseByMethod = $byMethod($expenses);
 
         $paymentBreakdown = [];
+        $paymentTotal = ['income' => 0.0, 'outcome' => 0.0, 'count' => 0];
         foreach ($revenueByMethod->keys()->merge($expenseByMethod->keys())->unique() as $method) {
             $paymentBreakdown[$method] = [
                 'income' => round((float) ($revenueByMethod[$method]->total ?? 0), 2),
                 'outcome' => round((float) ($expenseByMethod[$method]->total ?? 0), 2),
                 'count' => (int) ($revenueByMethod[$method]->count ?? 0) + (int) ($expenseByMethod[$method]->count ?? 0),
             ];
+            foreach (['income', 'outcome', 'count'] as $field) {
+                $paymentTotal[$field] += $paymentBreakdown[$method][$field];
+            }
         }
+        $paymentTotal['income'] = round($paymentTotal['income'], 2);
+        $paymentTotal['outcome'] = round($paymentTotal['outcome'], 2);
 
-        return response()->json(['payment_breakdown' => $paymentBreakdown]);
+        // payment_total sums every method (including any not listed as a card) so the "total" card always matches the log
+        return response()->json(['payment_breakdown' => $paymentBreakdown, 'payment_total' => $paymentTotal]);
     }
 
     private static function tabOf(?string $value, array $map, string $defaultTab): string

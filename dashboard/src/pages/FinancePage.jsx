@@ -61,8 +61,10 @@ const paymentMethodLabels = {
 };
 
 const categoryLabels = {
-  'shop': 'مبيعات وحجوزات المحل',
-  'operational': 'المشتريات والرواتب',
+  'deliveries': 'تسليمات',
+  'bookings': 'حجوزات جديدة',
+  'salaries': 'الرواتب',
+  'operational': 'المشتريات',
   'utilities': 'المرافق والخدمات العامة',
   'transfers': 'مناقلات وسحب وإيداع',
   'manufacturing': 'التصنيع والخامات والموردين',
@@ -97,7 +99,7 @@ const mapTransaction = (row) => {
   if (row.kind === 'revenue') {
     const val = parseFloat(row.amount || 0);
     // The section (tab) and money class come from the backend
-    const mappedCat = row.tab || 'shop';
+    const mappedCat = row.tab || 'bookings';
     let txType = val >= 0 ? 'إيراد' : 'مرتجع';
     if (row.type === 'transfer_in') txType = 'مناقلة (وارد)';
     else if (row.type === 'capital_deposit') txType = 'إيداع رصيد';
@@ -191,6 +193,7 @@ export default function FinancePage() {
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(true);
   const [transactionsError, setTransactionsError] = useState(false);
   const [paymentBreakdownData, setPaymentBreakdownData] = useState({});
+  const [paymentTotalData, setPaymentTotalData] = useState(null);
   const transactionsRequestId = useRef(0);
   const breakdownRequestId = useRef(0);
   const [selectedTx, setSelectedTx] = useState(null);
@@ -200,6 +203,7 @@ export default function FinancePage() {
   const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
   // Per payment method totals for the date range only (summary tab)
   const [vaultBalances, setVaultBalances] = useState({});
+  const [vaultTotal, setVaultTotal] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activePaymentFilter, setActivePaymentFilter] = useState(null);
 
@@ -237,7 +241,7 @@ export default function FinancePage() {
   // Stats modal data is loaded only when its modal is opened
   useEffect(() => {
     if (selectedStatModalType === 'total_assets') {
-      apiClient.get('/dresses?per_page=1000').then((res) => {
+      apiClient.get('/dresses?per_page=1000&include_unreceived=1').then((res) => {
         const list = Array.isArray(res) ? res : res?.data || [];
         setDressesForStatModal(list);
       }).catch(() => {});
@@ -389,7 +393,10 @@ export default function FinancePage() {
     if (debouncedSearch) p.set('search', debouncedSearch);
     try {
       const res = await apiClient.get(`/finance/payment-breakdown?${p.toString()}`);
-      if (requestId === breakdownRequestId.current) setPaymentBreakdownData(res?.payment_breakdown || {});
+      if (requestId === breakdownRequestId.current) {
+        setPaymentBreakdownData(res?.payment_breakdown || {});
+        setPaymentTotalData(res?.payment_total || null);
+      }
     } catch (e) {
       console.error('Failed to load payment breakdown:', e);
     }
@@ -404,7 +411,11 @@ export default function FinancePage() {
         .then((res) => {if (res && requestId === summaryRequestId.current) setTotals({ ...EMPTY_SUMMARY, ...res });})
         .catch((e) => console.error('Failed to load finance summary:', e)),
       apiClient.get(`/finance/payment-breakdown?${qs}`)
-        .then((res) => {if (requestId === summaryRequestId.current) setVaultBalances(res?.payment_breakdown || {});})
+        .then((res) => {
+          if (requestId !== summaryRequestId.current) return;
+          setVaultBalances(res?.payment_breakdown || {});
+          setVaultTotal(res?.payment_total || null);
+        })
         .catch((e) => console.error('Failed to load vault balances:', e)),
     ]);
   }, [buildQS]);
@@ -495,6 +506,7 @@ export default function FinancePage() {
     let frontendCat = 'other';
     if (tx.isRevenue) {
        if (tx.backendCategory === 'deposit') frontendCat = 'shop';
+       else if (tx.backendCategory === 'balance') frontendCat = 'deliveries';
     } else {
        if (tx.backendCategory === 'maintenance') frontendCat = 'utilities';
        else frontendCat = tx.backendCategory || 'other';
@@ -556,7 +568,7 @@ export default function FinancePage() {
           : amountVal;
         
         const payload = {
-          type: newCategory === 'shop' ? 'deposit' : 'other',
+          type: newCategory === 'shop' ? 'deposit' : newCategory === 'deliveries' ? 'balance' : 'other',
           amount: totalRev,
           payment_method: validPayments.length === 1 ? validPayments[0].payment_method : (validPayments.length > 1 ? 'multiple' : newPaymentMethod),
           payments: validPayments.length > 0 ? validPayments : [{ amount: totalRev, payment_method: newPaymentMethod }],
@@ -707,6 +719,12 @@ export default function FinancePage() {
   // Payment method totals (from /finance/payment-breakdown). The transactions tab cards follow its category/search filter.
   const vaultBreakdown = toBreakdownRows(vaultBalances);
   const paymentBreakdown = activeTab === 'all' && !debouncedSearch ? vaultBreakdown : toBreakdownRows(paymentBreakdownData);
+  // "Total" card: computed by the backend over every method of the same filter
+  const paymentTotalRaw = activeTab === 'all' && !debouncedSearch ? vaultTotal : paymentTotalData;
+  const paymentTotalRow = paymentTotalRaw ? {
+    key: '__total', label: 'الإجمالي', income: paymentTotalRaw.income, outcome: paymentTotalRaw.outcome,
+    balance: paymentTotalRaw.income - paymentTotalRaw.outcome, count: paymentTotalRaw.count
+  } : null;
 
   const openNewTransaction = (type) => {
     setIsModalOpen(true);
@@ -1006,6 +1024,21 @@ export default function FinancePage() {
               }
             </div>
           </div>
+          {paymentTotalRow &&
+          <div className="mb-2.5 sm:mb-3 flex items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl border border-indigo-100 bg-indigo-50/60">
+              <div>
+                <p className="text-[10px] font-extrabold text-indigo-600 mb-1">{paymentTotalRow.label}</p>
+                <p className={`text-base sm:text-lg font-black ${paymentTotalRow.balance >= 0 ? 'text-slate-800' : 'text-rose-600'}`}>
+                  {paymentTotalRow.balance.toLocaleString()} ج.م
+                </p>
+              </div>
+              <div className="text-left text-[10px] font-bold space-y-0.5">
+                <p className="text-emerald-600">+{paymentTotalRow.income.toLocaleString()}</p>
+                {paymentTotalRow.outcome > 0 && <p className="text-rose-500">-{paymentTotalRow.outcome.toLocaleString()}</p>}
+                <p className="text-slate-400">{paymentTotalRow.count} معاملة</p>
+              </div>
+            </div>
+          }
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
             {paymentBreakdown.map((pm) => {
             const Icon = pmIcons[pm.key] || Wallet;
@@ -1073,8 +1106,10 @@ export default function FinancePage() {
       <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-none flex-shrink-0 -mx-1 px-1">
         {[
         { id: 'all', label: 'الكل' },
-        { id: 'shop', label: 'مبيعات وحجوزات' },
-        { id: 'operational', label: 'المشتريات والرواتب' },
+        { id: 'deliveries', label: 'تسليمات' },
+        { id: 'bookings', label: 'حجوزات جديدة' },
+        { id: 'salaries', label: 'الرواتب' },
+        { id: 'operational', label: 'المشتريات' },
         { id: 'utilities', label: 'المرافق والخدمات' },
         { id: 'transfers', label: 'مناقلات وسحب وإيداع 🔄' },
         { id: 'manufacturing', label: 'التصنيع والموردين' },
@@ -1574,8 +1609,9 @@ export default function FinancePage() {
                         <option value="dress_purchase">شراء فستان (أصل — لا يُخصم من الربح)</option>
                       </>
                     }
-                    <option value="shop">مبيعات وحجوزات المحل</option>
-                    <option value="operational">المشتريات والرواتب (مصروف تشغيلي)</option>
+                    {newType === 'إيراد' && <option value="shop">حجوزات جديدة (عربون)</option>}
+                    {newType === 'إيراد' && <option value="deliveries">تسليمات (باقي الحجز)</option>}
+                    <option value="operational">المشتريات (مصروف تشغيلي)</option>
                     <option value="utilities">المرافق والخدمات</option>
                     {newType !== 'إيراد' && <option value="salary">رواتب موظفين</option>}
                     {newType !== 'إيراد' && <option value="fabrics">خامات وأقمشة</option>}

@@ -69,7 +69,7 @@ class PayrollPaymentTest extends TestCase
         $this->pay($employee, '2026-08-01', 100)->assertStatus(422); // nothing left to pay
 
         $this->assertSame(2, Expense::where('employee_id', $employee->id)->where('category', 'salary')->count());
-        $operational = $this->getJson('/api/finance/transactions?tab=operational&per_page=100')->assertOk()->json('data');
+        $operational = $this->getJson('/api/finance/transactions?tab=salaries&per_page=100')->assertOk()->json('data');
         $this->assertNotEmpty(collect($operational)->where('kind', 'expense')->where('employee_id', $employee->id));
 
         // Salary expenses are managed from payroll, not edited in finance

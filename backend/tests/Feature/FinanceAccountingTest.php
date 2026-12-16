@@ -243,6 +243,31 @@ class FinanceAccountingTest extends TestCase
         $this->assertSame(['operational', 'operational'], array_column($rows, 'tab'));
     }
 
+    public function test_finance_tabs_split_deliveries_from_new_bookings_and_salaries_from_purchases()
+    {
+        $this->postJson('/api/revenues', ['type' => 'deposit', 'amount' => 5000, 'payment_method' => 'cash', 'payment_date' => '2026-05-02'])->assertCreated();
+        $this->postJson('/api/revenues', ['type' => 'balance', 'amount' => 7000, 'payment_method' => 'instapay', 'payment_date' => '2026-05-03'])->assertCreated();
+        $this->postJson('/api/revenues', ['type' => 'insurance', 'amount' => 2500, 'payment_method' => 'cash', 'payment_date' => '2026-05-03'])->assertCreated();
+        Expense::create(['category' => 'salary', 'amount' => 2000, 'payment_method' => 'cash', 'description' => 'راتب', 'date' => '2026-05-04']);
+        Expense::create(['category' => 'operational', 'amount' => 300, 'payment_method' => 'cash', 'description' => 'مشتريات', 'date' => '2026-05-05']);
+        Expense::create(['category' => 'dress_purchase', 'amount' => 900, 'payment_method' => 'cash', 'description' => 'فستان', 'date' => '2026-05-06']);
+
+        $amounts = fn (string $tab) => collect($this->getJson("/api/finance/transactions?tab={$tab}&" . self::RANGE)->assertOk()->json('data'))
+            ->map(fn ($r) => (float) $r['amount'])->sort()->values()->all();
+
+        // Insurance is collected at pickup, so it sits with the deliveries
+        $this->assertSame([2500.0, 7000.0], $amounts('deliveries'));
+        $this->assertSame([5000.0], $amounts('bookings'));
+        $this->assertSame([2000.0], $amounts('salaries'));
+        $this->assertSame([300.0, 900.0], $amounts('operational'));
+
+        // The total card sums every payment method of the tab
+        $res = $this->getJson('/api/finance/payment-breakdown?tab=deliveries&' . self::RANGE)->assertOk();
+        $this->assertEquals(['income' => 9500, 'outcome' => 0, 'count' => 2], $res->json('payment_total'));
+        $res = $this->getJson('/api/finance/payment-breakdown?' . self::RANGE)->assertOk();
+        $this->assertEquals(['income' => 14500, 'outcome' => 3200, 'count' => 6], $res->json('payment_total'));
+    }
+
     public function test_insurance_and_transfers_are_not_income_but_move_cash()
     {
         $this->postJson('/api/revenues', ['type' => 'deposit', 'amount' => 5000, 'payment_method' => 'cash', 'payment_date' => '2026-05-02'])->assertCreated();
