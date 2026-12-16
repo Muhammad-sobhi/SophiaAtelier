@@ -28,7 +28,7 @@ class DressPurchaseController extends Controller
             'per_page' => 'nullable|integer|min:1|max:100',
         ]);
 
-        $page = DressPurchase::with('dress:id,code,name,deleted_at,awaiting_receipt', 'supplier:id,name', 'payments')
+        $page = DressPurchase::with('dress:id,code,name,deleted_at,awaiting_receipt,expected_receipt_date', 'supplier:id,name', 'payments')
             ->when(($validated['status'] ?? 'all') === 'open', fn ($q) => $q->whereRaw(self::REMAINING_SQL . ' > 0'))
             ->when(($validated['status'] ?? 'all') === 'paid', fn ($q) => $q->whereRaw(self::REMAINING_SQL . ' <= 0'))
             ->when(trim($validated['search'] ?? '') !== '', function ($q) use ($validated) {

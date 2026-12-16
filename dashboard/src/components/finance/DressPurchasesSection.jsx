@@ -242,7 +242,7 @@ export default function DressPurchasesSection({ onChanged }) {
                               <span className={`mr-2 px-1.5 py-0.5 rounded-md border text-[10px] ${statusClass}`}>{statusLabel}</span>
                               {p.dress?.awaiting_receipt && (
                                 <span className="mr-1.5 px-1.5 py-0.5 rounded-md border text-[10px] bg-sky-50 text-sky-700 border-sky-200">
-                                  في انتظار الاستلام{p.expected_receipt_date ? ` (متوقع ${p.expected_receipt_date})` : ''}
+                                  في انتظار الاستلام{p.dress.expected_receipt_date ? ` (متوقع ${p.dress.expected_receipt_date})` : ''}
                                 </span>
                               )}
                             </div>

@@ -25,7 +25,7 @@ class SaveDressPurchaseRequest extends FormRequest
             'prior_paid' => 'nullable|numeric|min:0|max:99999999',
             'purchase_date' => 'required|date',
             'awaiting_receipt' => 'nullable|boolean',
-            'expected_receipt_date' => 'nullable|date',
+            'expected_receipt_date' => 'nullable|required_if_accepted:awaiting_receipt|date',
             'notes' => 'nullable|string|max:2000',
             'receipt' => 'nullable|string',
             'remove_receipt' => 'nullable|boolean',

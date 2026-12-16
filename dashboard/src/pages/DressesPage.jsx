@@ -60,6 +60,9 @@ export default function DressesPage() {
   const [newColorAr, setNewColorAr] = useState('');
   const [newNewCollection, setNewNewCollection] = useState(false);
   const [isWebsiteVisible, setIsWebsiteVisible] = useState(true);
+  // Bought but not in the shop yet: kept out of bookings and the website until received
+  const [awaitingReceipt, setAwaitingReceipt] = useState(false);
+  const [expectedReceiptDate, setExpectedReceiptDate] = useState('');
   const [isBestSeller, setIsBestSeller] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [codeError, setCodeError] = useState('');
@@ -93,6 +96,8 @@ export default function DressesPage() {
     setNewColorAr('');
     setNewNewCollection(false);
     setIsWebsiteVisible(true);
+    setAwaitingReceipt(false);
+    setExpectedReceiptDate('');
     setIsBestSeller(false);
     setCodeError('');
     setIsAddingNewCategory(false);
@@ -192,6 +197,10 @@ export default function DressesPage() {
   const handleAddDressSubmit = async (e) => {
     e.preventDefault();
     if (!newName.trim()) return;
+    if (awaitingReceipt && !expectedReceiptDate) {
+      toast.error('حدد تاريخ الاستلام المتوقع');
+      return;
+    }
 
     // 1. Resolve & Sanitize Designer
     let cleanDesignerEn = newDesigner.trim();
@@ -296,6 +305,8 @@ export default function DressesPage() {
         accessories: validAccs,
         new_collection: newNewCollection ? 1 : 0,
         is_website_visible: isWebsiteVisible ? 1 : 0,
+        awaiting_receipt: awaitingReceipt ? 1 : 0,
+        expected_receipt_date: awaitingReceipt ? expectedReceiptDate : null,
         is_best_seller: isBestSeller ? 1 : 0,
       };
 
@@ -483,6 +494,8 @@ export default function DressesPage() {
     setNewColorAr(dress.color_ar || dress.color || 'أوف وايت');
     setNewNewCollection(dress.new_collection === true || dress.new_collection === 1 || dress.new_collection === '1');
     setIsWebsiteVisible(dress.is_website_visible !== false && dress.is_website_visible !== 0);
+    setAwaitingReceipt(Boolean(dress.awaiting_receipt));
+    setExpectedReceiptDate(dress.expected_receipt_date ? dress.expected_receipt_date.toString().substring(0, 10) : '');
     setIsBestSeller(dress.is_best_seller === true || dress.is_best_seller === 1 || dress.is_best_seller === '1');
     setSelectedCategoryId(dress.category_id ? dress.category_id.toString() : '');
     setSelectedCollectionId(dress.collection_id ? dress.collection_id.toString() : '');
@@ -1551,6 +1564,38 @@ export default function DressesPage() {
                       <span>⭐ الأكثر طلباً</span>
                     </label>
                   </div>
+                </div>
+
+                {/* Bought but not received yet */}
+                <div className="p-3 bg-sky-50/70 border border-sky-100 rounded-2xl space-y-2.5 text-right">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="awaiting_receipt"
+                      checked={awaitingReceipt}
+                      onChange={(e) => setAwaitingReceipt(e.target.checked)}
+                      className="w-4 h-4 text-sky-600 border-slate-300 rounded focus:ring-sky-500 cursor-pointer"
+                    />
+                    <label htmlFor="awaiting_receipt" className="text-xs font-extrabold text-slate-700 cursor-pointer select-none">
+                      📦 الفستان لسه ما اتسلمش للمحل
+                    </label>
+                  </div>
+                  <p className="text-[10px] font-bold text-slate-500">
+                    مش هيظهر في الحجز ولا الموقع ولا الإحصائيات لحد ما يتسجل استلامه. بيانات الشراء والدفعات من صفحة المالية.
+                  </p>
+                  {awaitingReceipt && (
+                    <div className="space-y-1">
+                      <label htmlFor="expected_receipt_date" className="text-xs font-extrabold text-slate-600 block">تاريخ الاستلام المتوقع</label>
+                      <input
+                        type="date"
+                        id="expected_receipt_date"
+                        required
+                        value={expectedReceiptDate}
+                        onChange={(e) => setExpectedReceiptDate(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-700"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Dynamic Accessories Section */}

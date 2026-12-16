@@ -47,7 +47,6 @@ class DressPurchaseService
             // Only when the form sends it: an older client saving a purchase must not change the dress's receipt state
             $awaiting = array_key_exists('awaiting_receipt', $data) ? (bool) $data['awaiting_receipt'] : null;
             if ($awaiting !== null) {
-                $fields['expected_receipt_date'] = $awaiting ? ($data['expected_receipt_date'] ?? null) : null;
                 if ($awaiting) {
                     $this->assertCanAwait($dress);
                     $fields['received_date'] = null;
@@ -70,8 +69,10 @@ class DressPurchaseService
             $this->syncPayments($purchase, $data['payments'] ?? []);
             $dress->update(['purchase_price' => $purchase->amount, 'purchase_date' => $purchase->purchase_date]);
             if ($awaiting !== null) {
-                // Not mass assignable: only a dress purchase changes it
-                $dress->forceFill(['awaiting_receipt' => $awaiting])->save();
+                $dress->update([
+                    'awaiting_receipt' => $awaiting,
+                    'expected_receipt_date' => $awaiting ? ($data['expected_receipt_date'] ?? null) : null,
+                ]);
             }
 
             return $this->load($purchase);
@@ -93,7 +94,7 @@ class DressPurchaseService
     {
         return DB::transaction(function () use ($purchase, $date) {
             $purchase->update(['received_date' => $date ?: now()->toDateString()]);
-            Dress::withTrashed()->whereKey($purchase->dress_id)->update(['awaiting_receipt' => false]);
+            Dress::withTrashed()->whereKey($purchase->dress_id)->update(['awaiting_receipt' => false, 'expected_receipt_date' => null]);
 
             return $this->load($purchase);
         });
@@ -143,7 +144,7 @@ class DressPurchaseService
 
     public function load(DressPurchase $purchase): DressPurchase
     {
-        return $purchase->fresh(['dress:id,code,name,deleted_at,awaiting_receipt', 'supplier:id,name', 'payments'])
+        return $purchase->fresh(['dress:id,code,name,deleted_at,awaiting_receipt,expected_receipt_date', 'supplier:id,name', 'payments'])
             ->append(['paid_total', 'remaining', 'payment_status', 'next_due_date']);
     }
 

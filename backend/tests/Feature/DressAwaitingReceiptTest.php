@@ -44,7 +44,7 @@ class DressAwaitingReceiptTest extends TestCase
         $res = $this->postJson('/api/dress-purchases', $this->payload($dress))
             ->assertCreated()
             ->assertJsonPath('dress.awaiting_receipt', true)
-            ->assertJsonPath('expected_receipt_date', '2027-01-16');
+            ->assertJsonPath('dress.expected_receipt_date', '2027-01-16');
         $purchaseId = $res->json('id');
 
         // The paid installment is already an expense, so the money side is recorded from day one
@@ -76,7 +76,7 @@ class DressAwaitingReceiptTest extends TestCase
         $id = $this->postJson('/api/dress-purchases', $this->payload($dress))->assertCreated()->json('id');
 
         $this->putJson("/api/dress-purchases/{$id}", $this->payload($dress, ['awaiting_receipt' => false]))
-            ->assertOk()->assertJsonPath('dress.awaiting_receipt', false)->assertJsonPath('expected_receipt_date', null);
+            ->assertOk()->assertJsonPath('dress.awaiting_receipt', false)->assertJsonPath('dress.expected_receipt_date', null);
         $this->assertContains($dress->id, $this->listedIds());
     }
 
@@ -88,5 +88,23 @@ class DressAwaitingReceiptTest extends TestCase
         Booking::create(['client_id' => $client->id, 'dress_id' => $dress->id, 'booking_date' => '2099-03-05', 'event_date' => '2099-03-20', 'status' => 'confirmed', 'total_amount' => 10000]);
 
         $this->postJson('/api/dress-purchases', $this->payload($dress))->assertStatus(422)->assertJsonValidationErrors('awaiting_receipt');
+    }
+
+    public function test_a_dress_can_be_added_as_not_received_and_marked_received_from_the_dress_form()
+    {
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $base = ['name' => 'isbrida', 'category_id' => \App\Models\Category::factory()->create()->id, 'designer_id' => \App\Models\Designer::factory()->create()->id];
+
+        // The expected date is required while the dress is awaited
+        $this->postJson('/api/dresses', $base + ['awaiting_receipt' => true])->assertStatus(422)->assertJsonValidationErrors('expected_receipt_date');
+
+        $id = $this->postJson('/api/dresses', $base + ['awaiting_receipt' => true, 'expected_receipt_date' => '2027-01-16'])
+            ->assertCreated()->assertJsonPath('awaiting_receipt', true)->json('id');
+        $this->assertNotContains($id, $this->listedIds());
+        $this->assertContains($id, $this->listedIds('&include_unreceived=1'));
+
+        $this->putJson("/api/dresses/{$id}", ['awaiting_receipt' => false])
+            ->assertOk()->assertJsonPath('awaiting_receipt', false)->assertJsonPath('expected_receipt_date', null);
+        $this->assertContains($id, $this->listedIds());
     }
 }

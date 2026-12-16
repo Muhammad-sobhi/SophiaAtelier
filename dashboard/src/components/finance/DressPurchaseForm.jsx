@@ -76,7 +76,7 @@ export default function DressPurchaseForm({ purchase = null, legacyDress = null,
   const [priorPaid, setPriorPaid] = useState(purchase?.prior_paid && Number(purchase.prior_paid) > 0 ? purchase.prior_paid : '');
   // The dress is bought (or shared) but has not reached the shop: payments are recorded now, the dress stays hidden until received
   const [awaitingReceipt, setAwaitingReceipt] = useState(Boolean(purchase?.dress?.awaiting_receipt));
-  const [expectedReceiptDate, setExpectedReceiptDate] = useState(purchase?.expected_receipt_date || '');
+  const [expectedReceiptDate, setExpectedReceiptDate] = useState(purchase?.dress?.expected_receipt_date || '');
   const [receipt, setReceipt] = useState(null);
   const [removeReceipt, setRemoveReceipt] = useState(false);
   const [notes, setNotes] = useState(purchase?.notes || '');

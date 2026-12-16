@@ -17,7 +17,7 @@ class Dress extends Model
         'code', 'name', 'name_ar', 'category_id', 'collection_id', 'designer_id', 'description', 'description_ar',
         'purchase_price', 'purchase_date', 'rental_price', 'trying_fee', 'status', 'size', 'weight_from', 'weight_to',
         'color', 'color_ar', 'fabric', 'fabric_ar', 'notes', 'new_collection', 'is_website_visible',
-        'is_best_seller', 'best_seller_sort',
+        'is_best_seller', 'best_seller_sort', 'awaiting_receipt', 'expected_receipt_date',
     ];
 
     protected function casts(): array
@@ -31,6 +31,7 @@ class Dress extends Model
             'new_collection' => 'boolean',
             'is_website_visible' => 'boolean',
             'awaiting_receipt' => 'boolean',
+            'expected_receipt_date' => 'date:Y-m-d',
             'is_best_seller' => 'boolean',
             'best_seller_sort' => 'integer',
         ];

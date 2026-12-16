@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class DressController extends Controller
 {
@@ -126,9 +127,11 @@ class DressController extends Controller
             'is_website_visible' => 'nullable|boolean',
             'is_best_seller' => 'nullable|boolean',
             'best_seller_sort' => 'nullable|integer',
+            'awaiting_receipt' => 'nullable|boolean',
+            'expected_receipt_date' => 'nullable|required_if_accepted:awaiting_receipt|date',
         ]);
 
-        $dress = Dress::create($validated);
+        $dress = Dress::create($this->receiptState($validated));
 
         if ($request->has('accessories')) {
             foreach ($request->input('accessories') as $accName) {
@@ -144,6 +147,26 @@ class DressController extends Controller
 
 
         return response()->json($dress->load(['category', 'collection', 'designer', 'images', 'accessories']), 201);
+    }
+
+    /**
+     * A bought dress that has not reached the shop is kept out of the website, bookings and availability.
+     * The expected date only means something while it is awaited; a dress with an active booking cannot be hidden.
+     */
+    private function receiptState(array $validated, ?Dress $dress = null): array
+    {
+        if (!array_key_exists('awaiting_receipt', $validated)) {
+            return $validated;
+        }
+        if ($validated['awaiting_receipt']) {
+            if ($dress && isset(Dress::openBookingStatuses()[$dress->id])) {
+                throw ValidationException::withMessages(['awaiting_receipt' => 'هذا الفستان عليه حجز نشط، لا يمكن اعتباره غير مستلم']);
+            }
+        } else {
+            $validated['expected_receipt_date'] = null;
+        }
+
+        return $validated;
     }
 
     /** Hide purchase cost and internal notes from website visitors */
@@ -250,6 +273,8 @@ class DressController extends Controller
             'is_website_visible' => 'nullable|boolean',
             'is_best_seller' => 'nullable|boolean',
             'best_seller_sort' => 'nullable|integer',
+            'awaiting_receipt' => 'nullable|boolean',
+            'expected_receipt_date' => 'nullable|required_if_accepted:awaiting_receipt|date',
         ]);
 
         // A recorded purchase owns the dress cost: change it from the dress purchase instead
@@ -257,8 +282,12 @@ class DressController extends Controller
             unset($validated['purchase_price'], $validated['purchase_date']);
         }
 
-        $dress->update($validated);
-
+        $wasAwaiting = $dress->awaiting_receipt;
+        $dress->update($this->receiptState($validated, $dress));
+        // Received from the dress form: the purchase (if any) records the date too
+        if ($wasAwaiting && !$dress->awaiting_receipt) {
+            $dress->purchase()->whereNull('received_date')->update(['received_date' => now()->toDateString()]);
+        }
 
         if ($request->has('accessories')) {
             $dress->accessories()->delete();
