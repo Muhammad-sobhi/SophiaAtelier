@@ -182,7 +182,7 @@ class ReportController extends Controller
 
     public function topDresses(): JsonResponse
     {
-        $dresses = Dress::with('category')
+        $dresses = Dress::received()->with('category')
             ->withCount(['bookings', 'visitsAsTried'])
             ->orderByDesc('bookings_count')
             ->take(10)
@@ -193,7 +193,7 @@ class ReportController extends Controller
 
     public function worstDresses(): JsonResponse
     {
-        $dresses = Dress::with('category')
+        $dresses = Dress::received()->with('category')
             ->withCount(['bookings', 'visitsAsTried'])
             ->orderBy('bookings_count', 'asc')
             ->take(10)
@@ -253,7 +253,7 @@ class ReportController extends Controller
         $totalBookings = Booking::whereBetween('booking_date', [$start, $end])->count();
         $cancelledBookings = Booking::where('status', 'cancelled')->whereBetween('cancelled_at', [$start, $end])->count();
         $totalClients = Client::count();
-        $totalDresses = Dress::count();
+        $totalDresses = Dress::received()->count();
 
         $topDresses = Dress::withCount('bookings')->orderByDesc('bookings_count')->take(5)->get();
 
@@ -556,9 +556,9 @@ class ReportController extends Controller
         $statusOf = fn(Dress $dress) => $dress->currentStatus($openStatuses);
 
         // 4. Status Distribution Cards Calculation
-        $totalDressesCount = Dress::count();
+        $totalDressesCount = Dress::received()->count();
         if (!$fromDate && !$toDate) {
-            $countsByStatus = Dress::select('id', 'status')->get()->countBy($statusOf);
+            $countsByStatus = Dress::received()->select('id', 'status')->get()->countBy($statusOf);
 
             $statusCounts = [
                 'ready' => $countsByStatus['available'] ?? 0,
@@ -578,7 +578,7 @@ class ReportController extends Controller
         }
 
         // 5. Retrieve Dresses and apply search filter
-        $dressQuery = Dress::query();
+        $dressQuery = Dress::received();
         if ($search !== '') {
             $cleanSearch = str_replace(['%', '_'], ['\\%', '\\_'], $search);
             $dressQuery->where(function ($q) use ($cleanSearch) {

@@ -74,6 +74,9 @@ export default function DressPurchaseForm({ purchase = null, legacyDress = null,
   // legacy: 'paid' = paid in full before recording, 'owed' = part was paid before, the rest is scheduled
   const [legacyState, setLegacyState] = useState(purchase && Number(purchase.prior_paid) < Number(purchase.amount) ? 'owed' : 'paid');
   const [priorPaid, setPriorPaid] = useState(purchase?.prior_paid && Number(purchase.prior_paid) > 0 ? purchase.prior_paid : '');
+  // The dress is bought (or shared) but has not reached the shop: payments are recorded now, the dress stays hidden until received
+  const [awaitingReceipt, setAwaitingReceipt] = useState(Boolean(purchase?.dress?.awaiting_receipt));
+  const [expectedReceiptDate, setExpectedReceiptDate] = useState(purchase?.expected_receipt_date || '');
   const [receipt, setReceipt] = useState(null);
   const [removeReceipt, setRemoveReceipt] = useState(false);
   const [notes, setNotes] = useState(purchase?.notes || '');
@@ -98,7 +101,7 @@ export default function DressPurchaseForm({ purchase = null, legacyDress = null,
     if (dress || dressSearch.trim().length < 1) { setDressResults([]); return; }
     let active = true;
     const timer = setTimeout(() => {
-      apiClient.get(`/dresses?search=${encodeURIComponent(dressSearch.trim())}&per_page=10`)
+      apiClient.get(`/dresses?search=${encodeURIComponent(dressSearch.trim())}&per_page=10&include_unreceived=1`)
         .then((res) => active && setDressResults(Array.isArray(res) ? res : res?.data || []))
         .catch(() => active && setDressResults([]));
     }, 250);
@@ -125,6 +128,7 @@ export default function DressPurchaseForm({ purchase = null, legacyDress = null,
     e.preventDefault();
     if (isSaving) return;
     if (!dress) { toast.error('اختر الفستان'); return; }
+    if (awaitingReceipt && !expectedReceiptDate) { toast.error('حدد تاريخ الاستلام المتوقع'); return; }
 
     const payload = {
       dress_id: dress.id,
@@ -135,6 +139,8 @@ export default function DressPurchaseForm({ purchase = null, legacyDress = null,
       amount,
       prior_paid: isLegacy ? (legacyFullyPaid ? amount : priorPaid || 0) : 0,
       purchase_date: purchaseDate,
+      awaiting_receipt: awaitingReceipt,
+      expected_receipt_date: awaitingReceipt ? expectedReceiptDate || null : null,
       notes: notes.trim() || null,
       receipt: receipt || null,
       remove_receipt: removeReceipt,
@@ -241,6 +247,22 @@ export default function DressPurchaseForm({ purchase = null, legacyDress = null,
           <Field label="تاريخ الشراء">
             <input required type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} className={inputClass} />
           </Field>
+        </div>
+
+        {/* Bought but not in the shop yet */}
+        <div className="p-3 bg-sky-50/70 border border-sky-100 rounded-2xl space-y-2.5">
+          <label className="flex items-center gap-2 text-xs font-black text-slate-800 cursor-pointer w-fit">
+            <input type="checkbox" checked={awaitingReceipt} onChange={(e) => setAwaitingReceipt(e.target.checked)} className="w-4 h-4 accent-indigo-600" />
+            الفستان لسه ما اتسلمش للمحل
+          </label>
+          <p className="text-[10px] font-bold text-slate-500">
+            الدفعات بتتسجل من دلوقتي، لكن الفستان مش هيظهر في الحجز ولا الموقع ولا التقويم لحد ما تضغط "تم الاستلام".
+          </p>
+          {awaitingReceipt && (
+            <Field label="تاريخ الاستلام المتوقع">
+              <input required type="date" value={expectedReceiptDate} onChange={(e) => setExpectedReceiptDate(e.target.value)} className={inputClass} />
+            </Field>
+          )}
         </div>
 
         <Field label="فاتورة الشراء">

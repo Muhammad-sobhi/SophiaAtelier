@@ -25,6 +25,11 @@ class DressController extends Controller
             $query->withExists('purchase as has_purchase');
         }
 
+        // A bought dress still on its way is listed only where staff ask for it (dresses and finance pages)
+        if (!(auth('sanctum')->check() && $request->boolean('include_unreceived'))) {
+            $query->received();
+        }
+
         if ($status = $request->input('status')) {
             $query->where('status', $status);
         }
@@ -182,7 +187,7 @@ class DressController extends Controller
     public function show(Dress $dress)
     {
         if (!auth('sanctum')->check()) {
-            abort_unless($dress->is_website_visible, 404);
+            abort_unless($dress->is_website_visible && !$dress->awaiting_receipt, 404);
             $dress->load(['category', 'collection', 'designer', 'images', 'accessories']);
             return response()->json($this->guestSafe(collect([$dress]))->first());
         }
@@ -421,6 +426,7 @@ class DressController extends Controller
     {
         $dresses = Dress::where('is_best_seller', true)
             ->where('is_website_visible', true)
+            ->received()
             ->with(['category', 'collection', 'designer', 'images'])
             ->orderBy('best_seller_sort', 'asc')
             ->orderBy('id', 'desc')

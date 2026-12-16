@@ -30,9 +30,16 @@ class Dress extends Model
             'weight_to' => 'integer',
             'new_collection' => 'boolean',
             'is_website_visible' => 'boolean',
+            'awaiting_receipt' => 'boolean',
             'is_best_seller' => 'boolean',
             'best_seller_sort' => 'integer',
         ];
+    }
+
+    /** Dresses that reached the shop: a bought dress still on its way is kept out of the website, bookings and availability */
+    public function scopeReceived($query)
+    {
+        return $query->where('awaiting_receipt', false);
     }
 
     public function scopeBestSellers($query)

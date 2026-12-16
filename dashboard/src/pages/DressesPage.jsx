@@ -128,7 +128,8 @@ export default function DressesPage() {
 
   const fetchDresses = async (page = currentPage, pageLimit = perPage, search = searchQuery) => {
     try {
-      const params = {};
+      // Dresses bought but not received yet are shown here with their own badge
+      const params = { include_unreceived: 1 };
       if (pageLimit !== 'all') {
         params.page = page;
         params.per_page = pageLimit;
@@ -600,6 +601,8 @@ export default function DressesPage() {
   };
 
   const getActionsForDress = (dress) => {
+    // Not in the shop yet: no booking actions until it is received (from the dress purchase on the finance page)
+    if (dress.awaiting_receipt) return [];
     switch (dress.current_stage) {
       case 'ready':
         return [
@@ -1031,9 +1034,15 @@ export default function DressesPage() {
                           </span>
                         )}
                       </div>
-                      <span className={`text-[8px] font-extrabold px-2 py-0.5 rounded-full border flex-shrink-0 ${getStageColor(dress.current_stage)}`}>
-                        {getStageLabel(dress.current_stage)}
-                      </span>
+                      {dress.awaiting_receipt ? (
+                        <span className="text-[8px] font-extrabold px-2 py-0.5 rounded-full border flex-shrink-0 bg-amber-50 text-amber-700 border-amber-300">
+                          في انتظار الاستلام
+                        </span>
+                      ) : (
+                        <span className={`text-[8px] font-extrabold px-2 py-0.5 rounded-full border flex-shrink-0 ${getStageColor(dress.current_stage)}`}>
+                          {getStageLabel(dress.current_stage)}
+                        </span>
+                      )}
                     </div>
 
                     {/* Details Info */}

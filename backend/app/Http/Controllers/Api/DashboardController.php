@@ -26,7 +26,7 @@ class DashboardController extends Controller
             'today_fittings' => Fitting::whereDate('fitting_date', $today)->count(),
             'dresses_out' => Dress::where('status', 'out')->count(),
             'total_clients' => Client::count(),
-            'total_dresses' => Dress::count(),
+            'total_dresses' => Dress::received()->count(),
             'pending_tasks' => Task::where('status', '!=', 'completed')->count(),
             'cash_balance' => (float) Revenue::sum('amount'),
         ]);
@@ -161,7 +161,7 @@ class DashboardController extends Controller
     public function dressesSummary(): JsonResponse
     {
         $openStatuses = Dress::openBookingStatuses();
-        $dresses = Dress::with([
+        $dresses = Dress::received()->with([
             'images',
             'category',
             'designer',

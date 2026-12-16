@@ -17,7 +17,7 @@ class DressPurchase extends Model
 
     protected $fillable = [
         'dress_id', 'supplier_id', 'type', 'partner_name', 'dress_total_price', 'amount', 'prior_paid',
-        'purchase_date', 'receipt_path', 'notes', 'user_id',
+        'purchase_date', 'expected_receipt_date', 'received_date', 'receipt_path', 'notes', 'user_id',
     ];
 
     protected $appends = ['receipt_url'];
@@ -29,6 +29,8 @@ class DressPurchase extends Model
             'amount' => 'decimal:2',
             'prior_paid' => 'decimal:2',
             'purchase_date' => 'date:Y-m-d',
+            'expected_receipt_date' => 'date:Y-m-d',
+            'received_date' => 'date:Y-m-d',
         ];
     }
 

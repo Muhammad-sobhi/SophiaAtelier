@@ -109,6 +109,17 @@ export default function DressPurchasesSection({ onChanged }) {
     }
   };
 
+  const markReceived = async (purchase) => {
+    if (!await confirmDialog(`تأكيد استلام "${purchase.dress?.name}"؟ هيظهر في الحجز والموقع من دلوقتي.`)) return;
+    try {
+      await apiClient.post(`/dress-purchases/${purchase.id}/receive`, { received_date: todayStr() });
+      toast.success('تم تسجيل الاستلام، الفستان ظاهر في النظام');
+      refresh();
+    } catch (err) {
+      toast.error(errorMessage(err, 'تعذر تسجيل الاستلام'));
+    }
+  };
+
   const remove = async (purchase) => {
     if (!await confirmDialog(`حذف بيانات شراء "${purchase.dress?.name}"؟ هتتشال كل دفعاتها من المصروفات، وتكلفة الفستان هتفضل زي ما هي.`)) return;
     try {
@@ -229,6 +240,11 @@ export default function DressPurchasesSection({ onChanged }) {
                             <div className="text-xs font-black text-slate-800 truncate">
                               {dressLabel(p.dress)}
                               <span className={`mr-2 px-1.5 py-0.5 rounded-md border text-[10px] ${statusClass}`}>{statusLabel}</span>
+                              {p.dress?.awaiting_receipt && (
+                                <span className="mr-1.5 px-1.5 py-0.5 rounded-md border text-[10px] bg-sky-50 text-sky-700 border-sky-200">
+                                  في انتظار الاستلام{p.expected_receipt_date ? ` (متوقع ${p.expected_receipt_date})` : ''}
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] font-bold text-slate-500">
                               {p.type === 'shared' ? `مشاركة مع ${p.partner_name} (سعر الفستان ${formatMoney(p.dress_total_price)})` : 'شراء'}
@@ -239,7 +255,10 @@ export default function DressPurchasesSection({ onChanged }) {
                             <span className="text-slate-500">المطلوب <b className="text-slate-800">{formatMoney(p.amount)}</b></span>
                             <span className="text-slate-500">المدفوع <b className="text-emerald-700">{formatMoney(p.paid_total)}</b></span>
                             <span className="text-slate-500">الباقي <b className="text-rose-600">{formatMoney(p.remaining)}</b></span>
-                            <div className="flex gap-1">
+                            <div className="flex gap-1 items-center">
+                              {p.dress?.awaiting_receipt && (
+                                <button type="button" onClick={() => markReceived(p)} className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-[11px] font-black cursor-pointer">تم الاستلام</button>
+                              )}
                               <button type="button" onClick={() => openEdit(p.id)} aria-label="تعديل" className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer"><Pencil size={13} /></button>
                               <button type="button" onClick={() => remove(p)} aria-label="حذف" className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 size={13} /></button>
                             </div>

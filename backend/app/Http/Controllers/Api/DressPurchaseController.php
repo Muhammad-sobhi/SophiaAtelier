@@ -28,7 +28,7 @@ class DressPurchaseController extends Controller
             'per_page' => 'nullable|integer|min:1|max:100',
         ]);
 
-        $page = DressPurchase::with('dress:id,code,name,deleted_at', 'supplier:id,name', 'payments')
+        $page = DressPurchase::with('dress:id,code,name,deleted_at,awaiting_receipt', 'supplier:id,name', 'payments')
             ->when(($validated['status'] ?? 'all') === 'open', fn ($q) => $q->whereRaw(self::REMAINING_SQL . ' > 0'))
             ->when(($validated['status'] ?? 'all') === 'paid', fn ($q) => $q->whereRaw(self::REMAINING_SQL . ' <= 0'))
             ->when(trim($validated['search'] ?? '') !== '', function ($q) use ($validated) {
@@ -64,6 +64,15 @@ class DressPurchaseController extends Controller
     {
         $this->purchases->delete($dressPurchase);
         return response()->json(['message' => 'Dress purchase deleted']);
+    }
+
+    /** The bought dress reached the shop */
+    public function receive(Request $request, DressPurchase $dressPurchase): JsonResponse
+    {
+        $data = $request->validate(['received_date' => 'nullable|date']);
+        abort_unless($dressPurchase->dress()->value('awaiting_receipt'), 422, 'هذا الفستان مستلم بالفعل');
+
+        return response()->json($this->purchases->receive($dressPurchase, $data['received_date'] ?? null));
     }
 
     public function pay(Request $request, DressPurchasePayment $payment): JsonResponse

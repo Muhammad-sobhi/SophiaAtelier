@@ -29,6 +29,7 @@ class AvailabilityController extends Controller
 
         $dresses = Dress::with('images')
             ->where('is_website_visible', true)
+            ->received()
             ->when(!empty($validated['dress_ids']), fn($q) => $q->whereIn('id', $validated['dress_ids']))
             ->get();
 

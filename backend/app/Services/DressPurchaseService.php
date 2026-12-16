@@ -44,6 +44,17 @@ class DressPurchaseService
                 'purchase_date' => $data['purchase_date'],
                 'notes' => $data['notes'] ?? null,
             ];
+            // Only when the form sends it: an older client saving a purchase must not change the dress's receipt state
+            $awaiting = array_key_exists('awaiting_receipt', $data) ? (bool) $data['awaiting_receipt'] : null;
+            if ($awaiting !== null) {
+                $fields['expected_receipt_date'] = $awaiting ? ($data['expected_receipt_date'] ?? null) : null;
+                if ($awaiting) {
+                    $this->assertCanAwait($dress);
+                    $fields['received_date'] = null;
+                } elseif ($dress->awaiting_receipt) {
+                    $fields['received_date'] = now()->toDateString();
+                }
+            }
             if ($receipt = ReceiptStorage::saveData($data['receipt'] ?? null)) {
                 $fields['receipt_path'] = $receipt;
             } elseif (!empty($data['remove_receipt'])) {
@@ -58,6 +69,10 @@ class DressPurchaseService
 
             $this->syncPayments($purchase, $data['payments'] ?? []);
             $dress->update(['purchase_price' => $purchase->amount, 'purchase_date' => $purchase->purchase_date]);
+            if ($awaiting !== null) {
+                // Not mass assignable: only a dress purchase changes it
+                $dress->forceFill(['awaiting_receipt' => $awaiting])->save();
+            }
 
             return $this->load($purchase);
         });
@@ -71,6 +86,25 @@ class DressPurchaseService
             }
             $purchase->delete();
         });
+    }
+
+    /** The dress reached the shop: it joins the catalog, bookings and availability from now on */
+    public function receive(DressPurchase $purchase, ?string $date = null): DressPurchase
+    {
+        return DB::transaction(function () use ($purchase, $date) {
+            $purchase->update(['received_date' => $date ?: now()->toDateString()]);
+            Dress::withTrashed()->whereKey($purchase->dress_id)->update(['awaiting_receipt' => false]);
+
+            return $this->load($purchase);
+        });
+    }
+
+    /** Hiding a dress that is already booked or sitting in a bride's journey would strand that booking */
+    private function assertCanAwait(Dress $dress): void
+    {
+        if (isset(Dress::openBookingStatuses()[$dress->id])) {
+            throw ValidationException::withMessages(['awaiting_receipt' => 'هذا الفستان عليه حجز نشط، لا يمكن اعتباره غير مستلم']);
+        }
     }
 
     /** Record an installment as paid: its expense is written on the paid date */
@@ -109,7 +143,7 @@ class DressPurchaseService
 
     public function load(DressPurchase $purchase): DressPurchase
     {
-        return $purchase->fresh(['dress:id,code,name,deleted_at', 'supplier:id,name', 'payments'])
+        return $purchase->fresh(['dress:id,code,name,deleted_at,awaiting_receipt', 'supplier:id,name', 'payments'])
             ->append(['paid_total', 'remaining', 'payment_status', 'next_due_date']);
     }
 

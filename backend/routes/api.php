@@ -186,6 +186,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Dress purchases (bought, or our share of a dress bought with a bride) and their payment schedule
     Route::middleware('permission:/dashboard/finance')->group(function () {
         Route::get('/dress-purchases/due-payments', [\App\Http\Controllers\Api\DressPurchaseController::class, 'duePayments']);
+        Route::post('/dress-purchases/{dress_purchase}/receive', [\App\Http\Controllers\Api\DressPurchaseController::class, 'receive']);
         Route::get('/dress-purchases/pending-dresses', [\App\Http\Controllers\Api\DressPurchaseController::class, 'pendingDresses']);
         Route::post('/dress-purchase-payments/{payment}/pay', [\App\Http\Controllers\Api\DressPurchaseController::class, 'pay']);
         Route::delete('/dress-purchase-payments/{payment}/pay', [\App\Http\Controllers\Api\DressPurchaseController::class, 'unpay']);
