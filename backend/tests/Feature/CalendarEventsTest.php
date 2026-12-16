@@ -131,4 +131,22 @@ class CalendarEventsTest extends TestCase
         $this->getJson('/api/calendar/events?start_date=2099-03-31&end_date=2099-03-01')->assertStatus(422);
         $this->getJson('/api/calendar/events?start_date=bad')->assertStatus(422);
     }
+
+    public function test_pending_visits_and_bookings_are_flagged_as_needing_confirmation()
+    {
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $client = Client::create(['name' => 'Bride ' . uniqid(), 'phone' => '01000000000', 'city' => 'القاهرة']);
+        $other = Client::create(['name' => 'Bride ' . uniqid(), 'phone' => '01000000001', 'city' => 'القاهرة']);
+
+        Visit::create(['client_id' => $client->id, 'visit_date' => '2099-03-02', 'status' => 'pending']);
+        Visit::create(['client_id' => $client->id, 'visit_date' => '2099-03-03', 'status' => 'confirmed']);
+        $this->makeBooking($other, ['status' => 'pending']);
+
+        $events = collect($this->getJson('/api/calendar/events?start_date=2099-03-01&end_date=2099-03-31')->assertOk()->json('events'))
+            ->whereIn('client_id', [$client->id, $other->id]);
+
+        // The pending visit and the pending booking itself; its pickup and return dates are not separate requests
+        $flagged = $events->where('needs_confirmation', true)->map(fn ($e) => $e['type'] . '@' . $e['date'])->sort()->values()->all();
+        $this->assertSame(['booking@2099-03-05', 'visit@2099-03-02'], $flagged);
+    }
 }

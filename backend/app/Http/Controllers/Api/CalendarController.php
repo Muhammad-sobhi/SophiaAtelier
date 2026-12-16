@@ -96,7 +96,13 @@ class CalendarController extends Controller
             ];
             foreach ($dates as $type => $date) {
                 if ($inRange($date)) {
-                    $events->push(['id' => "{$type}-{$booking->id}", 'type' => $type, 'date' => $date] + $base);
+                    // Only the booking itself waits for confirmation, not its pickup and return dates
+                    $events->push([
+                        'id' => "{$type}-{$booking->id}",
+                        'type' => $type,
+                        'date' => $date,
+                        'needs_confirmation' => $type === 'booking' && $booking->status === 'pending',
+                    ] + $base);
                 }
             }
             if ($dates['booking']) {
@@ -133,6 +139,7 @@ class CalendarController extends Controller
                 'dress_code' => null,
                 'event_date' => null,
                 'status' => $visit->status,
+                'needs_confirmation' => $visit->status === 'pending',
             ]);
         }
 
@@ -159,6 +166,7 @@ class CalendarController extends Controller
                 'dress_code' => $fitting->booking->dress->code ?? null,
                 'event_date' => $dateOnly($fitting->booking->getRawOriginal('event_date')),
                 'status' => $fitting->status,
+                'needs_confirmation' => false,
             ]);
         }
 

@@ -24,6 +24,8 @@ const EVENT_TYPES = [
   { id: 'return', label: 'استلام من العروس (مرتجع)', short: 'مرتجع', dot: 'bg-red-500', pill: 'text-red-600 bg-red-50 border-red-300 hover:bg-red-100' },
 ];
 const TYPE_BY_ID = Object.fromEntries(EVENT_TYPES.map((t) => [t.id, t]));
+// A visit/booking still waiting for staff confirmation looks different from the confirmed ones
+const PENDING_PILL = 'text-amber-800 bg-amber-100 border-amber-400 border-dashed hover:bg-amber-200';
 
 const monthNamesAr = [
   'يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو',
@@ -111,10 +113,15 @@ function DayEventsModal({ date, events, viewMode, onClose, onOpenClient }) {
                   key={ev.id}
                   type="button"
                   onClick={() => onOpenClient(ev.client_id)}
-                  className={`w-full border rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-right cursor-pointer transition-all active:scale-[0.99] ${type.pill}`}
+                  className={`w-full border rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-right cursor-pointer transition-all active:scale-[0.99] ${ev.needs_confirmation ? PENDING_PILL : type.pill}`}
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-black truncate">{eventTitle(ev, viewMode)}</p>
+                    <p className="text-sm font-black truncate">
+                      {eventTitle(ev, viewMode)}
+                      {ev.needs_confirmation && (
+                        <span className="mr-2 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-amber-500 text-white whitespace-nowrap">تحتاج تأكيد</span>
+                      )}
+                    </p>
                     {eventSubtitle(ev, viewMode) && (
                       <p className="text-[11px] font-bold opacity-75 truncate">{eventSubtitle(ev, viewMode)}</p>
                     )}
@@ -435,11 +442,13 @@ export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
                           key={ev.id}
                           type="button"
                           onClick={(e) => { e.stopPropagation(); onOpenClient(ev.client_id); }}
-                          className={`flex-shrink-0 min-h-[26px] h-[26px] text-[10px] font-extrabold px-2 py-1 text-center sm:text-right rounded-xl w-full truncate transition-all duration-150 active:scale-95 border cursor-pointer shadow-2xs flex items-center justify-between gap-1 ${type?.pill || ''}`}
+                          className={`flex-shrink-0 min-h-[26px] h-[26px] text-[10px] font-extrabold px-2 py-1 text-center sm:text-right rounded-xl w-full truncate transition-all duration-150 active:scale-95 border cursor-pointer shadow-2xs flex items-center justify-between gap-1 ${ev.needs_confirmation ? PENDING_PILL : type?.pill || ''}`}
                           title={`${eventTitle(ev, viewMode)} (${type?.label || ev.type})${eventSubtitle(ev, viewMode) ? ` - ${eventSubtitle(ev, viewMode)}` : ''}`}
                         >
                           <span className="truncate flex-1 text-right">{chipLabel(ev, viewMode)}</span>
-                          {selectedType === 'all' && type && (
+                          {ev.needs_confirmation ? (
+                            <span className="text-[8.5px] font-black px-1 rounded-full bg-amber-500 text-white flex-shrink-0">تأكيد؟</span>
+                          ) : selectedType === 'all' && type && (
                             <span className="text-[8.5px] font-bold opacity-70 flex-shrink-0">{type.short}</span>
                           )}
                         </button>
