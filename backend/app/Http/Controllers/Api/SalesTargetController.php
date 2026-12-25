@@ -28,7 +28,15 @@ class SalesTargetController extends Controller
     {
         $month = $request->validate(['month' => ['nullable', ...array_slice(self::MONTH_RULE, 1)]])['month'] ?? now()->format('Y-m');
 
-        return response()->json(['month' => $month, 'rows' => $this->targets->report($month)]);
+        return response()->json([
+            'month' => $month,
+            'basis' => SalesTargetService::basis($month),
+            'rows' => $this->targets->report($month),
+            'unassigned' => $this->targets->unassignedBookings($month),
+            'uncounted' => $this->targets->uncountedBookings($month),
+            'outdated_plan_ids' => $this->targets->outdatedPlanIds($month),
+            'bookings_from' => SalesTargetService::BOOKING_BASIS_FROM,
+        ]);
     }
 
     /**
@@ -67,7 +75,7 @@ class SalesTargetController extends Controller
             'tiers.*.amount' => 'required|numeric|min:0|max:10000000',
             'tiers.*.extra' => 'nullable|numeric|min:0|max:10000000',
         ], [
-            'tiers.*.min.distinct' => 'لا يمكن تكرار نفس عدد التحويلات في أكثر من شريحة',
+            'tiers.*.min.distinct' => 'لا يمكن تكرار نفس العدد في أكثر من شريحة',
         ]);
 
         $tiers = collect($validated['tiers'])

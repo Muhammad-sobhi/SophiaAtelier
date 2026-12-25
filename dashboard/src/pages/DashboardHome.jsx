@@ -78,6 +78,7 @@ export default function DashboardPage() {
 
   // Calendar Tab State
   const [calDate, setCalDate] = useState(new Date());
+  const [calRefreshKey, setCalRefreshKey] = useState(0); // bumped after a bride is edited, to reload the events
 
   // Active Bride Modal (Full Info in current stage)
   const [activeBrideForModal, setActiveBrideForModal] = useState(null);
@@ -259,6 +260,7 @@ export default function DashboardPage() {
             calDate={calDate}
             setCalDate={setCalDate}
             onOpenClient={openBrideById}
+            refreshKey={calRefreshKey}
           />
         )}
       </div>
@@ -272,6 +274,7 @@ export default function DashboardPage() {
             if (freshBride && freshBride.id === activeBrideForModal.id) {
               setActiveBrideForModal(freshBride);
             }
+            setCalRefreshKey((k) => k + 1);
             // The refreshed list only carries summaries, so the popup keeps the full record above
             await refreshAllData();
           }}

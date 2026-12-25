@@ -10,12 +10,13 @@ import { tierLabel } from '@/lib/sales-targets';
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 
 /**
- * Sales targets: the month's ranking (visits, bookings, pickups, bonus), the bonus tiers, and per-employee switches.
+ * Sales targets: the month's ranking (visits, bookings, bonus), the bonus tiers, and per-employee switches.
+ * The target counts the month's new bookings; older months (basis "pickups") counted the dresses handed over.
  * All numbers come from /sales-targets/report; the bonus of a month is added to the salary automatically.
  */
 export default function SalesTargetsTab({ employees, canManage }) {
   const [month, setMonth] = useState(currentMonth());
-  const [rows, setRows] = useState([]);
+  const [report, setReport] = useState({});
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(null);
@@ -29,8 +30,8 @@ export default function SalesTargetsTab({ employees, canManage }) {
   const load = useCallback(() => {
     setLoading(true);
     Promise.all([apiClient.get(`/sales-targets/report?month=${month}`), apiClient.get('/sales-targets/plans')])
-      .then(([report, planList]) => {
-        setRows(report.rows || []);
+      .then(([data, planList]) => {
+        setReport(data || {});
         setPlans(Array.isArray(planList) ? planList : []);
       })
       .catch((err) => toast.error(err?.message || 'تعذر تحميل التارجت'))
@@ -62,6 +63,11 @@ export default function SalesTargetsTab({ employees, canManage }) {
     }
   };
 
+  const { rows = [], basis, unassigned = [], uncounted = [], outdated_plan_ids: outdatedPlanIds = [], bookings_from: bookingsFrom = '' } = report;
+  const countsBookings = basis !== 'pickups';
+  const countsPickups = (planMonth) => planMonth < bookingsFrom; // tiers of a month before the target counted new bookings
+  const uncountedTotal = uncounted.reduce((s, g) => s + g.total, 0);
+  const uncountedDelivered = uncounted.reduce((s, g) => s + g.delivered, 0);
   const totalBonus = rows.reduce((s, r) => s + r.total, 0);
   const totalConversions = rows.reduce((s, r) => s + r.conversions, 0);
   const differences = rows.filter((r) => r.difference && (r.difference.amount !== 0 || r.difference.added_booking_ids.length || r.difference.removed_booking_ids.length));
@@ -82,7 +88,7 @@ export default function SalesTargetsTab({ employees, canManage }) {
             className="mt-1 w-full bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700" />
         </div>
         <div className="bg-white rounded-3xl p-4 border border-slate-100 shadow-xs">
-          <p className="text-[10px] text-slate-400 font-bold">فساتين اتسلمت (تحويلات)</p>
+          <p className="text-[10px] text-slate-400 font-bold">{countsBookings ? 'حجوزات جديدة' : 'فساتين اتسلمت (تحويلات)'}</p>
           <p className="text-xl font-extrabold text-slate-800 mt-1">{totalConversions}</p>
         </div>
         <div className="bg-white rounded-3xl p-4 border border-slate-100 shadow-xs">
@@ -95,9 +101,54 @@ export default function SalesTargetsTab({ employees, canManage }) {
         <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-[11px] font-bold text-amber-800 flex items-start gap-2">
           <AlertTriangle size={15} className="flex-shrink-0 mt-0.5" />
           <span>
-            {differences.length} موظف اتغير عدد تحويلاتهم بعد ما مكافأة الشهر اتصرفت (حجز اتلغى أو تسليم اتسجل متأخر).
+            {differences.length} موظف اتغير عددهم بعد ما مكافأة الشهر اتصرفت (حجز اتلغى أو {countsBookings ? 'حجز' : 'تسليم'} اتسجل متأخر).
             {canManage ? ' افتح الموظف واختار ترحيل الفرق للمرتب القادم أو تجاهله.' : ''}
           </span>
+        </div>
+      )}
+
+      {unassigned.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-[11px] font-bold text-amber-800 flex items-start gap-2">
+          <AlertTriangle size={15} className="flex-shrink-0 mt-0.5" />
+          <div className="space-y-1.5 min-w-0">
+            <p>{unassigned.length} حجز في الشهر ده مش محسوب لحد: من غير اسم سيلز، أو الاسم مش مطابق لأي موظف. صحح اسم السيلز في الحجز عشان يتحسب.</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {unassigned.map((b) => (
+                <li key={b.booking_id} className="px-2 py-0.5 rounded-lg bg-white border border-amber-200">
+                  {b.client_name} · <span dir="ltr">{b.booking_date}</span>{b.sales_name ? ` · ${b.sales_name}` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {uncountedTotal > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-[11px] font-bold text-amber-800 flex items-start gap-2">
+          <AlertTriangle size={15} className="flex-shrink-0 mt-0.5" />
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <p>
+              {uncountedTotal} حجز قديم (قبل شهر <span dir="ltr">{bookingsFrom}</span>) تسليمه في الشهر ده ومش محسوب في تارجت أي شهر · اتسلم منهم {uncountedDelivered}.
+              {canManage ? ' لو عايز تعوّض السيلز، افتح الموظف وضيف تعديل يدوي على المكافأة.' : ''}
+            </p>
+            {uncounted.map((g) => (
+              <details key={g.employee_name || 'none'} className="bg-white border border-amber-200 rounded-xl px-3 py-2">
+                <summary className="cursor-pointer">
+                  {g.employee_name || 'من غير اسم سيلز معروف'} · {g.total} حجز · اتسلم {g.delivered}
+                </summary>
+                <ul className="mt-2 space-y-1">
+                  {g.bookings.map((b) => (
+                    <li key={b.booking_id} className="flex flex-wrap items-center gap-x-2 border-t border-amber-100 pt-1">
+                      <span className="text-slate-800">{b.client_name}</span>
+                      <span>حجز <span dir="ltr">{b.booking_date}</span></span>
+                      <span>تسليم <span dir="ltr">{b.pickup_date}</span></span>
+                      <span className={b.delivered ? 'text-emerald-700' : 'text-slate-500'}>{b.delivered ? '✓ اتسلم' : 'لسه ما اتسلمش'}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </div>
         </div>
       )}
 
@@ -118,9 +169,9 @@ export default function SalesTargetsTab({ employees, canManage }) {
                   <th className="px-3 py-2 text-right">#</th>
                   <th className="px-3 py-2 text-right">الموظف</th>
                   <th className="px-3 py-2 text-center">زيارات</th>
-                  <th className="px-3 py-2 text-center">حجوزات</th>
+                  <th className="px-3 py-2 text-center">{countsBookings ? 'حجوزات جديدة' : 'حجوزات'}</th>
                   <th className="px-3 py-2 text-center" title="الحجوزات ÷ الزيارات في نفس الشهر">نسبة التحويل</th>
-                  <th className="px-3 py-2 text-center">اتسلمت</th>
+                  {!countsBookings && <th className="px-3 py-2 text-center">اتسلمت</th>}
                   <th className="px-3 py-2 text-right">التقدم</th>
                   <th className="px-3 py-2 text-right">المكافأة</th>
                   <th className="px-3 py-2" />
@@ -160,8 +211,17 @@ export default function SalesTargetsTab({ employees, canManage }) {
           )}
         </div>
         <p className="text-[11px] font-bold text-slate-400">
-          كل شريحة تبدأ من عدد فساتين اتسلمت في الشهر. الشرائح الجديدة تسري من الشهر اللي تختاره، والشهور اللي اتصرفت ما بتتغيرش.
+          كل شريحة تبدأ من عدد الحجوزات الجديدة في الشهر (بتاريخ الحجز، والملغي ما بيتحسبش). الشرائح الجديدة تسري من الشهر اللي تختاره، والشهور اللي اتصرفت ما بتتغيرش.
         </p>
+        {outdatedPlanIds.length > 0 && (
+          <p className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-800 flex items-start gap-2">
+            <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
+            <span>
+              الشرائح المستخدمة في الشهر ده أرقامها اتحطت على عدد التسليمات، والتارجت دلوقتي بيعدّ الحجوزات الجديدة.
+              {canManage ? ' اضغط "حدد شرائح الحجوزات" وراجع الأرقام. الشهور القديمة مش هتتغير.' : ''}
+            </span>
+          </p>
+        )}
         {plans.length === 0 && <p className="text-xs font-bold text-slate-400 py-4 text-center">لم تُضف شرائح بعد</p>}
         {[{ title: 'لكل الفريق', list: generalPlans }, { title: 'شرائح خاصة بموظف', list: employeePlans }]
           .filter((g) => g.list.length)
@@ -172,7 +232,7 @@ export default function SalesTargetsTab({ employees, canManage }) {
                 <div key={p.id} className="border border-slate-150 rounded-2xl px-3 py-2.5 flex items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
                     <p className="text-[11px] font-extrabold text-slate-700">
-                      {p.employee_name ? `${p.employee_name} · ` : ''}من شهر {p.effective_from}
+                      {p.employee_name ? `${p.employee_name} · ` : ''}من شهر {p.effective_from} · على {countsPickups(p.effective_from) ? 'التسليمات' : 'الحجوزات الجديدة'}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {p.tiers.map((t) => (
@@ -184,6 +244,13 @@ export default function SalesTargetsTab({ employees, canManage }) {
                   </div>
                   {canManage && (
                     <div className="flex items-center gap-1 flex-shrink-0">
+                      {outdatedPlanIds.includes(p.id) && (
+                        <button
+                          onClick={() => setEditingPlan({ employee_id: p.employee_id || '', effective_from: bookingsFrom, tiers: p.tiers })}
+                          className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">
+                          حدد شرائح الحجوزات
+                        </button>
+                      )}
                       <button onClick={() => setEditingPlan({ ...p, employee_id: p.employee_id || '' })} className="p-1 text-blue-500 hover:text-blue-700 cursor-pointer" title="تعديل" aria-label="تعديل"><Edit2 size={14} /></button>
                       <button
                         onClick={async () => {
@@ -217,7 +284,7 @@ export default function SalesTargetsTab({ employees, canManage }) {
       )}
 
       {editingPlan && (
-        <PlanModal plan={editingPlan} employees={employees} onClose={() => setEditingPlan(null)} onSaved={() => { setEditingPlan(null); load(); }} />
+        <PlanModal plan={editingPlan} employees={employees} bookingsFrom={bookingsFrom} onClose={() => setEditingPlan(null)} onSaved={() => { setEditingPlan(null); load(); }} />
       )}
     </div>
   );
@@ -226,6 +293,7 @@ export default function SalesTargetsTab({ employees, canManage }) {
 function RankingRow({ rank, row, month, open, onToggle, canManage, run }) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
+  const countsBookings = row.basis !== 'pickups';
   const diff = row.difference;
   const hasDiff = diff && (diff.amount !== 0 || diff.added_booking_ids.length || diff.removed_booking_ids.length);
   const progressTarget = row.next_tier?.min || row.tier?.min || 0;
@@ -252,9 +320,11 @@ function RankingRow({ rank, row, month, open, onToggle, canManage, run }) {
           </div>
         </td>
         <td className="px-3 py-2.5 text-center font-bold text-slate-600">{row.visits}</td>
-        <td className="px-3 py-2.5 text-center font-bold text-slate-600">{row.bookings}</td>
+        {countsBookings
+          ? <td className="px-3 py-2.5 text-center font-black text-indigo-700">{row.conversions}</td>
+          : <td className="px-3 py-2.5 text-center font-bold text-slate-600">{row.bookings}</td>}
         <td className="px-3 py-2.5 text-center font-bold text-slate-600">{row.conversion_rate === null ? '—' : `${row.conversion_rate}%`}</td>
-        <td className="px-3 py-2.5 text-center font-black text-indigo-700">{row.conversions}</td>
+        {!countsBookings && <td className="px-3 py-2.5 text-center font-black text-indigo-700">{row.conversions}</td>}
         <td className="px-3 py-2.5 min-w-[150px]">
           {row.tiers.length ? (
             <>
@@ -277,7 +347,7 @@ function RankingRow({ rank, row, month, open, onToggle, canManage, run }) {
       </tr>
       {open && (
         <tr className="bg-slate-50/70">
-          <td colSpan={9} className="px-4 py-3 space-y-3">
+          <td colSpan={countsBookings ? 8 : 9} className="px-4 py-3 space-y-3">
             <p className="text-[11px] font-bold text-slate-500">
               {row.tier ? `الشريحة الحالية: ${tierLabel(row.tier, row.tiers)}` : 'لم يصل لأول شريحة بعد'}
               {row.locked ? ' · المكافأة اتصرفت مع المرتب ومقفولة' : ' · المكافأة هتتضاف تلقائياً على مرتب الشهر'}
@@ -286,7 +356,7 @@ function RankingRow({ rank, row, month, open, onToggle, canManage, run }) {
             {hasDiff && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-[11px] font-bold text-amber-800">
                 <p>
-                  بعد الصرف: {diff.added_booking_ids.length > 0 && `+${diff.added_booking_ids.length} تسليم اتسجل `}
+                  بعد الصرف: {diff.added_booking_ids.length > 0 && `+${diff.added_booking_ids.length} ${countsBookings ? 'حجز' : 'تسليم'} اتسجل `}
                   {diff.removed_booking_ids.length > 0 && `-${diff.removed_booking_ids.length} حجز اتلغى `}
                   (العدد دلوقتي {diff.live_conversions}) · الفرق في المكافأة: {formatMoney(diff.amount)}
                 </p>
@@ -347,11 +417,12 @@ function RankingRow({ rank, row, month, open, onToggle, canManage, run }) {
   );
 }
 
-function PlanModal({ plan, employees, onClose, onSaved }) {
+function PlanModal({ plan, employees, bookingsFrom, onClose, onSaved }) {
   const [employeeId, setEmployeeId] = useState(plan.employee_id ? String(plan.employee_id) : '');
   const [effectiveFrom, setEffectiveFrom] = useState(plan.effective_from);
   const [tiers, setTiers] = useState(plan.tiers.map((t) => ({ min: t.min, amount: t.amount, extra: t.extra || '' })));
   const [saving, setSaving] = useState(false);
+  const minLabel = effectiveFrom < bookingsFrom ? 'من عدد تسليمات' : 'من عدد حجوزات';
 
   const setTier = (i, field, value) => setTiers((list) => list.map((t, idx) => (idx === i ? { ...t, [field]: value } : t)));
 
@@ -398,11 +469,11 @@ function PlanModal({ plan, employees, onClose, onSaved }) {
 
         <div className="space-y-2">
           <div className="grid grid-cols-[1fr_1fr_1fr_28px] gap-2 text-[10px] font-extrabold text-slate-500">
-            <span>من عدد تسليمات</span><span>المكافأة (ج.م)</span><span>بونص إضافي</span><span />
+            <span>{minLabel}</span><span>المكافأة (ج.م)</span><span>بونص إضافي</span><span />
           </div>
           {tiers.map((t, i) => (
             <div key={i} className="grid grid-cols-[1fr_1fr_1fr_28px] gap-2">
-              <input type="number" min="1" required value={t.min} onChange={(e) => setTier(i, 'min', e.target.value)} aria-label="من عدد تسليمات"
+              <input type="number" min="1" required value={t.min} onChange={(e) => setTier(i, 'min', e.target.value)} aria-label={minLabel}
                 className="w-full min-w-0 bg-slate-50 border border-slate-200 px-2 py-1.5 rounded-lg text-xs font-bold" />
               <input type="number" min="0" step="0.01" required value={t.amount} onChange={(e) => setTier(i, 'amount', e.target.value)} aria-label="المكافأة"
                 className="w-full min-w-0 bg-slate-50 border border-slate-200 px-2 py-1.5 rounded-lg text-xs font-bold" />

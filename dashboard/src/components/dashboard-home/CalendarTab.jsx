@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Search, Calendar as CalendarIcon, X, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, Calendar as CalendarIcon, X, Loader2, Check, AlertTriangle } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 
 const normalizeArabic = (text) => {
@@ -26,6 +26,29 @@ const EVENT_TYPES = [
 const TYPE_BY_ID = Object.fromEntries(EVENT_TYPES.map((t) => [t.id, t]));
 // A visit/booking still waiting for staff confirmation looks different from the confirmed ones
 const PENDING_PILL = 'text-amber-800 bg-amber-100 border-amber-400 border-dashed hover:bg-amber-200';
+
+// Whether a pickup/return really happened ("completion" of /calendar/events); nothing is shown while it is still ahead
+const COMPLETION = {
+  pickup: { done: { label: 'تم التسليم', short: 'اتسلم' }, late: { label: 'لم يتم التسليم', short: 'لم يُسلَّم' } },
+  return: { done: { label: 'تم الاستلام من العروس', short: 'رجع' }, late: { label: 'لم يرجع', short: 'لم يرجع' } },
+};
+const completionOf = (ev) => COMPLETION[ev.type]?.[ev.completion];
+
+function CompletionBadge({ event, short = false }) {
+  const info = completionOf(event);
+  if (!info) return null;
+  const Icon = event.completion === 'done' ? Check : AlertTriangle;
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 font-black rounded-full text-white whitespace-nowrap flex-shrink-0 ${
+        event.completion === 'done' ? 'bg-emerald-600' : 'bg-rose-600'
+      } ${short ? 'text-[8.5px] px-1' : 'text-[10px] px-1.5 py-0.5'}`}
+    >
+      <Icon size={short ? 8 : 10} strokeWidth={3} aria-hidden="true" />
+      {short ? info.short : info.label}
+    </span>
+  );
+}
 
 const monthNamesAr = [
   'يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو',
@@ -116,12 +139,13 @@ function DayEventsModal({ date, events, viewMode, onClose, onOpenClient }) {
                   className={`w-full border rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-right cursor-pointer transition-all active:scale-[0.99] ${ev.needs_confirmation ? PENDING_PILL : type.pill}`}
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-black truncate">
-                      {eventTitle(ev, viewMode)}
+                    <div className="flex items-center gap-2 text-sm font-black">
+                      <span className="truncate">{eventTitle(ev, viewMode)}</span>
                       {ev.needs_confirmation && (
-                        <span className="mr-2 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-amber-500 text-white whitespace-nowrap">تحتاج تأكيد</span>
+                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-amber-500 text-white whitespace-nowrap flex-shrink-0">تحتاج تأكيد</span>
                       )}
-                    </p>
+                      <CompletionBadge event={ev} />
+                    </div>
                     {eventSubtitle(ev, viewMode) && (
                       <p className="text-[11px] font-bold opacity-75 truncate">{eventSubtitle(ev, viewMode)}</p>
                     )}
@@ -142,7 +166,7 @@ function DayEventsModal({ date, events, viewMode, onClose, onOpenClient }) {
   );
 }
 
-export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
+export default function CalendarTab({ calDate, setCalDate, onOpenClient, refreshKey }) {
   const [events, setEvents] = useState([]);
   const [months, setMonths] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -179,7 +203,7 @@ export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
         if (isMounted) setLoading(false);
       });
     return () => { isMounted = false; };
-  }, [startMonthStr, endMonthStr]);
+  }, [startMonthStr, endMonthStr, refreshKey]);
 
   useEffect(() => {
     let isMounted = true;
@@ -189,7 +213,7 @@ export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
       })
       .catch((err) => console.error('Failed to load calendar months:', err));
     return () => { isMounted = false; };
-  }, []);
+  }, [refreshKey]);
 
   // Events of the month after the type filter and the search, grouped by date.
   // Dresses view hides events with no dress (visits) and searches by dress name/code.
@@ -443,11 +467,13 @@ export default function CalendarTab({ calDate, setCalDate, onOpenClient }) {
                           type="button"
                           onClick={(e) => { e.stopPropagation(); onOpenClient(ev.client_id); }}
                           className={`flex-shrink-0 min-h-[26px] h-[26px] text-[10px] font-extrabold px-2 py-1 text-center sm:text-right rounded-xl w-full truncate transition-all duration-150 active:scale-95 border cursor-pointer shadow-2xs flex items-center justify-between gap-1 ${ev.needs_confirmation ? PENDING_PILL : type?.pill || ''}`}
-                          title={`${eventTitle(ev, viewMode)} (${type?.label || ev.type})${eventSubtitle(ev, viewMode) ? ` - ${eventSubtitle(ev, viewMode)}` : ''}`}
+                          title={`${eventTitle(ev, viewMode)} (${completionOf(ev)?.label || type?.label || ev.type})${eventSubtitle(ev, viewMode) ? ` - ${eventSubtitle(ev, viewMode)}` : ''}`}
                         >
                           <span className="truncate flex-1 text-right">{chipLabel(ev, viewMode)}</span>
                           {ev.needs_confirmation ? (
                             <span className="text-[8.5px] font-black px-1 rounded-full bg-amber-500 text-white flex-shrink-0">تأكيد؟</span>
+                          ) : completionOf(ev) ? (
+                            <CompletionBadge event={ev} short />
                           ) : selectedType === 'all' && type && (
                             <span className="text-[8.5px] font-bold opacity-70 flex-shrink-0">{type.short}</span>
                           )}

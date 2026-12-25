@@ -132,6 +132,28 @@ class CalendarEventsTest extends TestCase
         $this->getJson('/api/calendar/events?start_date=bad')->assertStatus(422);
     }
 
+    public function test_pickups_and_returns_say_whether_they_really_happened()
+    {
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        // 00:30 on the 20th in Cairo, still the 19th on the UTC server
+        $this->travelTo('2099-03-19 22:30:00');
+        $completion = function (string $status, string $pickup, string $return) {
+            $client = Client::create(['name' => 'Bride ' . uniqid(), 'phone' => '01000000000', 'city' => 'القاهرة']);
+            $this->makeBooking($client, ['status' => $status, 'pickup_scheduled_on' => $pickup, 'return_scheduled_on' => $return]);
+
+            return collect($this->getJson('/api/calendar/events?start_date=2099-03-01&end_date=2099-03-31')->assertOk()->json('events'))
+                ->where('client_id', $client->id)->pluck('completion', 'type')->sortKeys()->all();
+        };
+
+        $this->assertSame(['booking' => null, 'pickup' => null, 'return' => null], $completion('confirmed', '2099-03-20', '2099-03-22'));
+        // Never handed over: the pickup is late, but there is nothing to get back
+        $this->assertSame(['booking' => null, 'pickup' => 'late', 'return' => null], $completion('confirmed', '2099-03-17', '2099-03-19'));
+        $this->assertSame(['booking' => null, 'pickup' => 'done', 'return' => null], $completion('picked_up', '2099-03-18', '2099-03-20'));
+        $this->assertSame(['booking' => null, 'pickup' => 'done', 'return' => 'late'], $completion('picked_up', '2099-03-17', '2099-03-19'));
+        $this->assertSame(['booking' => null, 'pickup' => 'done', 'return' => 'done'], $completion('returned', '2099-03-17', '2099-03-19'));
+        $this->assertSame(['booking' => null, 'pickup' => null, 'return' => null], $completion('pending', '2099-03-17', '2099-03-19'));
+    }
+
     public function test_pending_visits_and_bookings_are_flagged_as_needing_confirmation()
     {
         Sanctum::actingAs(User::factory()->create(['role' => 'admin']));

@@ -15,8 +15,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Monthly sales targets.
- * A conversion is a booking whose dresses were picked up in the month, credited to the booking's sales name
- * (cancelled or un-handed-over bookings drop out). The month's count reaches a tier of the plan in effect:
+ * A conversion is a new booking made in the month (by booking date, once confirmed), credited to the booking's
+ * sales name; cancelled bookings drop out. Months before BOOKING_BASIS_FROM count the bookings whose dresses were
+ * picked up in the month instead. The month's count reaches a tier of the plan in effect:
  * the employee's own plan, else the general plan; each tier pays amount + extra.
  * Only employees with sales_target_enabled earn the tier bonus; manual adjustments always count.
  * The bonus of a month is added to the salary period that contains the month's last day.
@@ -26,40 +27,144 @@ use Illuminate\Validation\ValidationException;
 class SalesTargetService
 {
     public const CONVERTED_STATUSES = ['picked_up', 'out', 'returned'];
+    public const BOOKED_STATUSES = ['confirmed', 'picked_up', 'out', 'returned'];
+    /** First month whose target counts new bookings; earlier months keep the pickup rule they were paid with */
+    public const BOOKING_BASIS_FROM = '2026-12';
+
+    /** What the month's target counts: "bookings" (made in the month) or "pickups" (handed over in the month) */
+    public static function basis(string $month): string
+    {
+        return $month >= self::BOOKING_BASIS_FROM ? 'bookings' : 'pickups';
+    }
+
+    /** Booking ids counted for the month's target per employee id */
+    public function conversions(string $month): array
+    {
+        return self::basis($month) === 'bookings' ? $this->newBookings($month)['credited'] : $this->pickups($month);
+    }
+
+    /**
+     * New bookings of the month that count for nobody: no sales name, or a name matching no employee.
+     * Always empty for months that count pickups.
+     */
+    public function unassignedBookings(string $month): array
+    {
+        return self::basis($month) === 'bookings' ? $this->newBookings($month)['unassigned'] : [];
+    }
+
+    /** Confirmed bookings made in the month: ids per employee id, and those credited to nobody */
+    private function newBookings(string $month): array
+    {
+        [$from, $to] = $this->monthRange($month);
+        $bookings = Booking::whereHas('client')->with('client:id,name')
+            ->whereIn('status', self::BOOKED_STATUSES)
+            ->whereDate('booking_date', '>=', $from)->whereDate('booking_date', '<=', $to)
+            ->orderBy('booking_date')->orderBy('id')
+            ->get(['id', 'client_id', 'sales_name', 'booking_date']);
+
+        $employeeIds = $this->employeeIdsByName();
+        $resolver = new SalesNameResolver();
+        $result = ['credited' => [], 'unassigned' => []];
+        foreach ($bookings as $booking) {
+            if ($employeeId = $employeeIds[$resolver->resolve($booking->sales_name) ?? ''] ?? null) {
+                $result['credited'][$employeeId][] = $booking->id;
+            } else {
+                $result['unassigned'][] = [
+                    'booking_id' => $booking->id,
+                    'client_name' => $booking->client->name,
+                    'booking_date' => $booking->booking_date->format('Y-m-d'),
+                    'sales_name' => $booking->sales_name,
+                ];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Bookings no month's target counts: made before the target counted new bookings, with the pickup in this month,
+     * so neither rule reaches them. Grouped per salesperson (null: no known sales name) with how many were handed over.
+     */
+    public function uncountedBookings(string $month): array
+    {
+        if (self::basis($month) !== 'bookings') {
+            return [];
+        }
+        $resolver = new SalesNameResolver();
+
+        return $this->bookingsByPickup($month, self::BOOKED_STATUSES)
+            ->filter(fn (Booking $b) => $b->client && $b->booking_date && $b->booking_date->format('Y-m') < self::BOOKING_BASIS_FROM)
+            ->sortBy('pickup_date')
+            ->groupBy(fn (Booking $b) => $resolver->resolve($b->sales_name) ?? '')
+            ->map(function (Collection $bookings, string $name) {
+                $rows = $bookings->map(fn (Booking $b) => [
+                    'booking_id' => $b->id,
+                    'client_name' => $b->client->name,
+                    'booking_date' => $b->booking_date->format('Y-m-d'),
+                    'pickup_date' => $b->pickup_date,
+                    'delivered' => in_array($b->status, self::CONVERTED_STATUSES, true),
+                ])->values();
+
+                return [
+                    'employee_name' => $name ?: null,
+                    'total' => $rows->count(),
+                    'delivered' => $rows->where('delivered', true)->count(),
+                    'bookings' => $rows->all(),
+                ];
+            })
+            ->sortByDesc('total')->values()->all();
+    }
 
     /** Booking ids picked up in the month per employee id */
-    public function conversions(string $month): array
+    private function pickups(string $month): array
+    {
+        $employeeIds = $this->employeeIdsByName();
+        $resolver = new SalesNameResolver();
+        $result = [];
+        foreach ($this->bookingsByPickup($month, self::CONVERTED_STATUSES) as $booking) {
+            if ($employeeId = $employeeIds[$resolver->resolve($booking->sales_name) ?? ''] ?? null) {
+                $result[$employeeId][] = $booking->id;
+            }
+        }
+
+        return $result;
+    }
+
+    /** Bookings in the given statuses whose pickup is in the month, each with its pickup_date */
+    private function bookingsByPickup(string $month, array $statuses): Collection
     {
         [$from, $to] = $this->monthRange($month);
 
         // pickup_scheduled_on is set at handover; older bookings without it use the date derived from the wedding (1-2 days before)
-        $bookings = Booking::with('client:id,city,address')
-            ->whereIn('status', self::CONVERTED_STATUSES)
-            ->whereNotNull('sales_name')
+        return Booking::with('client:id,name,city,address')
+            ->whereIn('status', $statuses)
             ->where(function ($q) use ($from, $to) {
                 $q->where(fn ($q) => $q->whereDate('pickup_scheduled_on', '>=', $from)->whereDate('pickup_scheduled_on', '<=', $to))
                   ->orWhere(fn ($q) => $q->whereNull('pickup_scheduled_on')
                       ->whereDate('event_date', '>=', $from)
                       ->whereDate('event_date', '<=', Carbon::parse($to)->addDays(2)->toDateString()));
             })
-            ->get(['id', 'client_id', 'sales_name', 'pickup_scheduled_on', 'event_date']);
+            ->get(['id', 'client_id', 'sales_name', 'status', 'booking_date', 'pickup_scheduled_on', 'event_date'])
+            ->each(fn (Booking $b) => $b->setAttribute('pickup_date', $b->pickup_scheduled_on?->format('Y-m-d')
+                ?? Booking::calculateScheduledDates($b->event_date?->format('Y-m-d'), $b->client?->city ?? $b->client?->address)['pickup_date']))
+            ->filter(fn (Booking $b) => $b->pickup_date && $b->pickup_date >= $from && $b->pickup_date <= $to);
+    }
 
-        $employeeIds = $this->employeeIdsByName();
-        $resolver = new SalesNameResolver();
-        $result = [];
-        foreach ($bookings as $booking) {
-            $pickup = $booking->pickup_scheduled_on?->format('Y-m-d')
-                ?? Booking::calculateScheduledDates(
-                    $booking->event_date?->format('Y-m-d'),
-                    $booking->client?->city ?? $booking->client?->address
-                )['pickup_date'];
-            $employeeId = $employeeIds[$resolver->resolve($booking->sales_name)] ?? null;
-            if ($employeeId && $pickup && $pickup >= $from && $pickup <= $to) {
-                $result[$employeeId][] = $booking->id;
-            }
+    /**
+     * Ids of the plans in effect in the month whose tiers were set while the target counted pickups,
+     * so their numbers still need the manager's review for new bookings.
+     */
+    public function outdatedPlanIds(string $month): array
+    {
+        if (self::basis($month) !== 'bookings') {
+            return [];
         }
 
-        return $result;
+        return SalesTargetPlan::where('effective_from', '<=', $month . '-01')
+            ->orderByDesc('effective_from')->orderByDesc('id')->get()
+            ->unique(fn (SalesTargetPlan $p) => $p->employee_id ?? 0)
+            ->filter(fn (SalesTargetPlan $p) => self::basis($p->effective_from->format('Y-m')) === 'pickups')
+            ->pluck('id')->values()->all();
     }
 
     /** Tiers in effect for the employee in the month: their own plan, else the general plan */
@@ -132,6 +237,7 @@ class SalesTargetService
 
         return [
             'month' => $month,
+            'basis' => self::basis($month),
             'enabled' => (bool) $employee->sales_target_enabled,
             'locked' => (bool) $lock,
             'conversions' => $conversions,
@@ -257,7 +363,7 @@ class SalesTargetService
                     throw ValidationException::withMessages(['target_month' => 'مكافأة شهر ' . $targetMonth . ' صُرفت بالفعل، اختر شهراً آخر']);
                 }
                 $parts = [];
-                if ($diff['added_booking_ids']) $parts[] = '+' . count($diff['added_booking_ids']) . ' تسليم';
+                if ($diff['added_booking_ids']) $parts[] = '+' . count($diff['added_booking_ids']) . (self::basis($month) === 'bookings' ? ' حجز' : ' تسليم');
                 if ($diff['removed_booking_ids']) $parts[] = '-' . count($diff['removed_booking_ids']) . ' إلغاء';
                 SalesBonusAdjustment::create([
                     'employee_id' => $employee->id,
@@ -302,7 +408,7 @@ class SalesTargetService
     }
 
     /**
-     * Sales ranking of the month: visits, bookings made, conversions (pickups) and bonus per employee.
+     * Sales ranking of the month: visits, bookings made, conversions (what the target counts) and bonus per employee.
      */
     public function report(string $month): array
     {
@@ -322,12 +428,12 @@ class SalesTargetService
         $visits = $countBy(Visit::whereNotNull('sales_name')
             ->whereDate('visit_date', '>=', $from)->whereDate('visit_date', '<=', $to)
             ->pluck('sales_name'));
-        $bookings = $countBy(Booking::whereNotNull('sales_name')
+        $conversions = $this->conversions($month);
+        $bookings = self::basis($month) === 'bookings' ? array_map('count', $conversions) : $countBy(Booking::whereNotNull('sales_name')
             ->where('status', '!=', 'cancelled')
             ->where(fn ($q) => $q->where(fn ($q) => $q->whereDate('booking_date', '>=', $from)->whereDate('booking_date', '<=', $to))
                 ->orWhere(fn ($q) => $q->whereNull('booking_date')->whereDate('created_at', '>=', $from)->whereDate('created_at', '<=', $to)))
             ->pluck('sales_name'));
-        $conversions = $this->conversions($month);
         $withBonusData = SalesBonusAdjustment::where('month', $month)->pluck('employee_id')
             ->merge(SalesBonusLock::where('month', $month)->pluck('employee_id'));
 

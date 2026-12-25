@@ -31,8 +31,8 @@ export default function SalesProgressCard() {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-black text-slate-800">
             {next
-              ? `وصلت ${conversions} من ${next.min} · فاضل ${remaining} على مكافأة ${formatMoney(nextAmount)}`
-              : `وصلت ${conversions} تسليم · أعلى شريحة 🎉`}
+              ? `وصلت ${conversions} من ${next.min} حجز جديد · فاضل ${remaining} على مكافأة ${formatMoney(nextAmount)}`
+              : `وصلت ${conversions} حجز جديد · أعلى شريحة 🎉`}
           </p>
           <div className="h-2 bg-slate-100 rounded-full overflow-hidden mt-2" role="progressbar" aria-valuenow={conversions} aria-valuemax={goal} aria-label="تقدم التارجت">
             <div className={`h-full ${next ? 'bg-indigo-500' : 'bg-emerald-500'}`} style={{ width: `${pct}%` }} />

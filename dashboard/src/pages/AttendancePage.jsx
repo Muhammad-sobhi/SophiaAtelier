@@ -1261,7 +1261,7 @@ export default function AttendancePage() {
                     <div key={b.month} className="space-y-1">
                       <div className="flex justify-between text-[11px]">
                         <span className="text-emerald-700">
-                          شهر {b.month} · {b.conversions} تسليم{b.tier ? '' : ' (لم يصل لأول شريحة)'}{b.locked ? ' · مقفولة' : ''}
+                          شهر {b.month} · {b.conversions} {b.basis === 'pickups' ? 'تسليم' : 'حجز جديد'}{b.tier ? '' : ' (لم يصل لأول شريحة)'}{b.locked ? ' · مقفولة' : ''}
                         </span>
                         <span className="font-bold text-emerald-700">{b.tier_bonus.toLocaleString()} ج.م</span>
                       </div>

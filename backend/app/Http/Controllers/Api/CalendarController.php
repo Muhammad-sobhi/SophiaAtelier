@@ -73,6 +73,8 @@ class CalendarController extends Controller
 
         $events = collect();
         $bookingDays = [];
+        // The shop's day: the server clock is UTC, which is still yesterday after midnight in Egypt
+        $today = now('Africa/Cairo')->toDateString();
 
         foreach ($bookings as $booking) {
             $city = $booking->client->city ?? $booking->client->address ?? '';
@@ -102,6 +104,7 @@ class CalendarController extends Controller
                         'type' => $type,
                         'date' => $date,
                         'needs_confirmation' => $type === 'booking' && $booking->status === 'pending',
+                        'completion' => $this->completion($type, $booking->status, $date, $today),
                     ] + $base);
                 }
             }
@@ -140,6 +143,7 @@ class CalendarController extends Controller
                 'event_date' => null,
                 'status' => $visit->status,
                 'needs_confirmation' => $visit->status === 'pending',
+                'completion' => null,
             ]);
         }
 
@@ -167,9 +171,28 @@ class CalendarController extends Controller
                 'event_date' => $dateOnly($fitting->booking->getRawOriginal('event_date')),
                 'status' => $fitting->status,
                 'needs_confirmation' => false,
+                'completion' => null,
             ]);
         }
 
         return $events;
+    }
+
+    /**
+     * Whether a pickup or return really happened: "done", "late" (its day passed without it), or null when it is
+     * still ahead. A return is only late when the dress is out with the bride.
+     */
+    private function completion(string $type, string $status, string $date, string $today): ?string
+    {
+        [$doneStatuses, $waitingStatuses] = match ($type) {
+            'pickup' => [['picked_up', 'out', 'returned'], ['confirmed']],
+            'return' => [['returned'], ['picked_up', 'out']],
+            default => [[], []],
+        };
+        if (in_array($status, $doneStatuses, true)) {
+            return 'done';
+        }
+
+        return in_array($status, $waitingStatuses, true) && $date < $today ? 'late' : null;
     }
 }

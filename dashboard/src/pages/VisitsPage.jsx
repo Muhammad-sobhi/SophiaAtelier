@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient, findClientByName } from '@/lib/api-client';
+import { todayStr } from '@/lib/utils';
 import { toast } from '@/components/ui/Toast';
 import { Search, SlidersHorizontal, Plus, ChevronLeft, ChevronRight, X, Calendar as CalendarIcon, Sparkles, Trash2, Edit3 } from 'lucide-react';
 
@@ -221,9 +222,10 @@ export default function VisitsPage() {
       const bookingRes = await apiClient.post('/bookings', {
         client_id: clientId,
         dress_id: dressId,
-        booking_date: new Date().toISOString().split('T')[0],
+        booking_date: todayStr(),
         event_date: convertWeddingDate,
         status: 'confirmed',
+        sales_name: selectedVisitToConvert.salesName || null,
         total_amount: amountNum,
         payment_method: convertPaymentMethod
       });
