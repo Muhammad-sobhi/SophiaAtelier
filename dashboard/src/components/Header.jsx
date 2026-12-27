@@ -390,7 +390,7 @@ export function Header({ onMenuClick }) {
                                 {!notif.read && <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 flex-shrink-0"></span>}
                                 <button
                                   onClick={(e) => deleteNotification(e, notif.id)}
-                                  className="text-slate-400 hover:text-rose-600 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-rose-50"
+                                  className="text-slate-400 hover:text-rose-600 lg:pointer-fine:opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-rose-50"
                                   title="حذف الإشعار"
                                 >
                                   <Trash2 size={13} />

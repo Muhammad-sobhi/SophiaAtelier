@@ -16,7 +16,7 @@ import {
   Trash2,
   Edit3 } from
 'lucide-react';
-import { calculateScheduledDates, isCairoCity } from '@/lib/utils';
+import { calculateScheduledDates, isCairoCity, STICKY_ACTIONS } from '@/lib/utils';
 
 export function getOccupiedDatesForBooking(weddingDateStr, city) {
   if (!weddingDateStr) return [];
@@ -520,7 +520,7 @@ export default function BookingsPage() {
             <p className="text-[10px] text-slate-400">تأكد من إضافة حجز أو تسجيل فستان محجوز في صفحة الزيارات.</p>
           </div> :
 
-        <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.01)] border border-slate-50 overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.01)] border border-slate-50 overflow-x-auto">
             <table className="w-full text-right border-collapse">
               <thead>
                 <tr className="bg-slate-50/50 border-b border-slate-100/70">
@@ -532,7 +532,7 @@ export default function BookingsPage() {
                   <th className="px-6 py-4 text-xs font-extrabold text-slate-400">طريقة الدفع</th>
                   <th className="px-6 py-4 text-xs font-extrabold text-slate-400">الحالة</th>
                   <th className="px-6 py-4 text-xs font-extrabold text-slate-400">النوع</th>
-                  <th className="px-6 py-4 text-left text-xs font-extrabold text-slate-400">
+                  <th className="px-6 py-4 text-left text-xs font-extrabold text-slate-400 sticky left-0 bg-slate-50">
                     <SlidersHorizontal size={14} className="text-slate-400 inline-block" />
                   </th>
                 </tr>
@@ -578,7 +578,7 @@ export default function BookingsPage() {
                           </span>
                       }
                       </td>
-                      <td className="px-6 py-4 text-left" onClick={(e) => e.stopPropagation()}>
+                      <td className={`px-6 py-4 text-left ${STICKY_ACTIONS}`} onClick={(e) => e.stopPropagation()}>
                         {isAdmin &&
                       <div className="flex items-center gap-2 justify-end">
                             {!b.isSyncedFromVisit &&

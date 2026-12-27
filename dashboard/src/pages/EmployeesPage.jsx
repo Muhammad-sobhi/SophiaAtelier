@@ -291,7 +291,7 @@ export default function EmployeesPage() {
                   </div>
 
                   {isAdmin &&
-                <div className="flex gap-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-1.5 lg:pointer-fine:opacity-0 group-hover:opacity-100 transition-opacity">
                       <button
                     onClick={() => handleEditEmployeeClick(emp)}
                     className="p-2 bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 rounded-xl transition-all cursor-pointer"

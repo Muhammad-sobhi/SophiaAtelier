@@ -10,7 +10,7 @@ import { apiClient } from '@/lib/api-client';
 import { toast } from '@/components/ui/Toast';
 import BridesExcelImport from '@/components/BridesExcelImport';
 import { formatWhatsAppNumber } from '@/lib/whatsapp';
-import { cleanDate, calculateScheduledDates, isCairoCity, todayStr, visitWindowError } from '@/lib/utils';
+import { cleanDate, calculateScheduledDates, isCairoCity, todayStr, visitWindowError, STICKY_ACTIONS } from '@/lib/utils';
 import { getDressConflict } from '@/components/bride-journey/UnifiedStageModal';
 import { useRunningOffers } from '@/lib/offers';
 import { PhoneWarning } from '@/components/ui/PhoneWarning';
@@ -714,7 +714,7 @@ export default function BridesPage() {
                     <th className="p-3.5">تاريخ المناسبة</th>
                     <th className="p-3.5">المرحلة الحالية</th>
                     <th className="p-3.5">المصدر</th>
-                    <th className="p-3.5 text-center">الإجراءات</th>
+                    <th className="p-3.5 text-center sticky left-0 bg-slate-50">الإجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -797,7 +797,7 @@ export default function BridesPage() {
                         </td>
 
                         {/* Actions */}
-                        <td className="p-3.5 text-center">
+                        <td className={`p-3.5 text-center ${STICKY_ACTIONS}`}>
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"

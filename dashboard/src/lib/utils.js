@@ -5,6 +5,9 @@ export function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
+/** Pins a table's actions column to the left edge, so its buttons stay visible when the table scrolls sideways */
+export const STICKY_ACTIONS = 'sticky left-0 bg-white shadow-[4px_0_6px_-4px_rgba(15,23,42,0.12)]';
+
 export function cleanDate(raw) {
   if (!raw) return '';
   return String(raw).trim().split('T')[0].split(' ')[0];

@@ -948,7 +948,7 @@ export default function DressesPage() {
           <>
 
         <div className="flex-grow overflow-y-auto pr-1 scrollbar-thin select-none">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 p-1 animate-fade-in">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-1 animate-fade-in">
             {filteredDresses.map((dress) => {
               const actions = getActionsForDress(dress);
               const firstMedia = dress.images?.[0]?.image_path ? dress.images[0].image_path : null;
@@ -1019,7 +1019,7 @@ export default function DressesPage() {
                         {dress.is_website_visible !== false && dress.is_website_visible !== 0 ? '🌐 معروض بالموقع' : '👁️ مخفي من الموقع'}
                       </button>
                       {/* Edit/Delete Overlay */}
-                      <div className="absolute top-2 left-2 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <div className="absolute top-2 md:max-xl:top-1/2 md:max-xl:-translate-y-1/2 left-2 z-20 flex gap-1 lg:pointer-fine:opacity-0 group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => handleEditClick(dress)}
                           className="p-1.5 bg-white/90 text-indigo-600 hover:bg-white rounded-lg transition-all shadow-xs cursor-pointer"

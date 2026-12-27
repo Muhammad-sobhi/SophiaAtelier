@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { apiClient } from '@/lib/api-client';
-import { formatDate, cleanDate, todayStr } from '@/lib/utils';
+import { formatDate, cleanDate, todayStr, STICKY_ACTIONS } from '@/lib/utils';
 import { toast } from '@/components/ui/Toast';
 import { confirmDialog } from '@/components/ui/ConfirmDialog';
 import { BrideJourneyPopup } from '@/components/bride-journey/BrideJourneyPopup';
@@ -55,8 +55,6 @@ function ActionButton({ icon: Icon, label, onClick, disabled, tone = 'slate' }) 
 const visitDays = (r) => (r.visit_date ? r.visit_date.split('، ').map(formatDate).join('، ') : '—');
 
 const Th = ({ children }) => <th className="py-2.5 px-3 font-black whitespace-nowrap">{children}</th>;
-// Actions stay visible at the row end (left in RTL) while the rest of a wide table scrolls
-const STICKY = 'sticky left-0 bg-white/95 shadow-[4px_0_6px_-4px_rgba(15,23,42,0.12)]';
 // Cells stay on one line (the table scrolls sideways on small screens); long text columns opt into wrapping
 const Td = ({ children, className = '' }) => <td className={`py-2.5 px-3 align-top whitespace-nowrap ${className}`}>{children}</td>;
 
@@ -100,7 +98,7 @@ function BookingTable({ rows, busy, fix, withPayments, onOpen, onEdit, onPayment
                 <Td className="font-mono text-emerald-700">{r.suggested_date ? formatDate(r.suggested_date) : '—'}</Td>
               </>
             )}
-            <Td className={STICKY}>
+            <Td className={STICKY_ACTIONS}>
               <div className="flex gap-1.5 justify-end">
                 {fix === 'payments' && <ActionButton icon={Wallet} label="الدفعات / تسجيل الباقي" tone="emerald" onClick={() => onPayments(r)} disabled={busy} />}
                 {Array.isArray(fix) && <ActionButton icon={Pencil} label={fixLabel(fix)} tone="emerald" onClick={() => onEdit(r)} disabled={busy} />}
@@ -135,7 +133,7 @@ function RevenueTable({ rows, busy, fix, onOpen, onEdit, onDelete }) {
             <Td className="font-mono">{formatDate(r.payment_date)}</Td>
             <Td className="font-mono text-[10.5px] text-slate-400" dir="ltr">{r.created}</Td>
             <Td className="whitespace-normal text-[11px] text-slate-500 min-w-[180px] max-w-[260px]">{r.notes || '—'}</Td>
-            <Td className={STICKY}>
+            <Td className={STICKY_ACTIONS}>
               <div className="flex gap-1.5 justify-end">
                 {Array.isArray(fix) && <ActionButton icon={Pencil} label={fixLabel(fix)} tone="emerald" onClick={() => onEdit(r)} disabled={busy} />}
                 {r.client_id && <ActionButton icon={ExternalLink} label="فتح كرت العروسة" tone="indigo" onClick={() => onOpen(r.client_id)} disabled={busy} />}
@@ -187,7 +185,7 @@ function VisitTable({ rows, busy, closable, selected, setSelected, onOpen, onClo
             <Td>{VISIT_STATUS[r.status] || r.status}</Td>
             <Td>{r.source || '—'}</Td>
             <Td className="font-mono text-[10.5px] text-slate-400">{r.created}</Td>
-            <Td className={STICKY}>
+            <Td className={STICKY_ACTIONS}>
               <div className="flex gap-1.5 justify-end">
                 {closable && (
                   <>
@@ -257,7 +255,7 @@ function DuplicateClients({ rows, busy, byName, onOpen, onMerge, onDelete }) {
                     <Td className="font-mono">{c.bookings_count}{c.active_bookings > 0 && <span className="text-[10px] text-indigo-600"> ({c.active_bookings} شغال)</span>}</Td>
                     <Td className="font-mono">{c.visits_count}</Td>
                     <Td className="font-mono text-[10.5px] text-slate-400">{c.created}</Td>
-                    <Td className={STICKY}>
+                    <Td className={STICKY_ACTIONS}>
                       <div className="flex gap-1.5 justify-end">
                         <ActionButton icon={ExternalLink} label="فتح الكرت" tone="indigo" onClick={() => onOpen(c.id)} disabled={busy} />
                         {c.id !== keepId && c.bookings_count === 0 && c.visits_count === 0 && (
@@ -303,7 +301,7 @@ function ClientTable({ rows, busy, onOpen }) {
             <Td className="font-mono">{c.bookings_count} ({c.active_bookings} شغال)</Td>
             <Td className="font-mono">{c.visits_count}</Td>
             <Td className="font-mono text-[10.5px] text-slate-400">{c.created}</Td>
-            <Td className={STICKY}><div className="flex justify-end"><ActionButton icon={ExternalLink} label="فتح كرت العروسة" tone="indigo" onClick={() => onOpen(c.id)} disabled={busy} /></div></Td>
+            <Td className={STICKY_ACTIONS}><div className="flex justify-end"><ActionButton icon={ExternalLink} label="فتح كرت العروسة" tone="indigo" onClick={() => onOpen(c.id)} disabled={busy} /></div></Td>
           </tr>
         ))}
       </tbody>

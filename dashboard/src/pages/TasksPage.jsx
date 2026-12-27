@@ -123,6 +123,7 @@ const formatDate = (dateStr) => {
 };
 
 import { apiClient } from '@/lib/api-client';
+import { STICKY_ACTIONS } from '@/lib/utils';
 
 export default function TasksPage() {
   const [tasksList, setTasksList] = useState([]);
@@ -350,7 +351,7 @@ export default function TasksPage() {
       </div>
 
       {/* Tasks Table */}
-      <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.015)] border border-slate-50 overflow-hidden pb-8">
+      <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.015)] border border-slate-50 overflow-x-auto pb-8">
         <table className="w-full text-right border-collapse">
           <thead>
             <tr className="bg-slate-50/50 border-b border-slate-100/70">
@@ -360,7 +361,7 @@ export default function TasksPage() {
               <th className="px-6 py-4 text-xs font-extrabold text-slate-400">المسؤول</th>
               <th className="px-6 py-4 text-xs font-extrabold text-slate-400">الحالة</th>
               <th className="px-6 py-4 text-xs font-extrabold text-slate-400">تاريخ الاستحقاق</th>
-              <th className="px-6 py-4 text-left text-xs font-extrabold text-slate-400">
+              <th className="px-6 py-4 text-left text-xs font-extrabold text-slate-400 sticky left-0 bg-slate-50">
                 <SlidersHorizontal size={14} className="text-slate-400 inline-block" />
               </th>
             </tr>
@@ -432,7 +433,7 @@ export default function TasksPage() {
                         </select>
                       </td>
                       <td className="px-6 py-4 text-xs text-slate-500 font-semibold">{t.due || '-'}</td>
-                      <td className="px-6 py-4 text-left">
+                      <td className={`px-6 py-4 text-left ${STICKY_ACTIONS}`}>
                         <div className="flex items-center justify-end gap-2">
                           {isAdmin &&
                         <button

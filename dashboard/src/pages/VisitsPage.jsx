@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient, findClientByName } from '@/lib/api-client';
-import { todayStr } from '@/lib/utils';
+import { todayStr, STICKY_ACTIONS } from '@/lib/utils';
 import { toast } from '@/components/ui/Toast';
 import { Search, SlidersHorizontal, Plus, ChevronLeft, ChevronRight, X, Calendar as CalendarIcon, Sparkles, Trash2, Edit3 } from 'lucide-react';
 
@@ -725,7 +725,7 @@ export default function VisitsPage() {
             <p className="text-[10px] text-slate-400">حاول تغيير خيارات البحث أو قم بإضافة موعد جديد.</p>
           </div> :
 
-        <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.01)] border border-slate-50 overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.01)] border border-slate-50 overflow-x-auto">
             <table className="w-full text-right border-collapse">
               <thead>
                 <tr className="bg-slate-50/50 border-b border-slate-100/70">
@@ -735,7 +735,7 @@ export default function VisitsPage() {
                   <th className="px-6 py-4 text-xs font-extrabold text-slate-400">حالة الحضور والزيارة</th>
                   <th className="px-6 py-4 text-xs font-extrabold text-slate-400">الفساتين التي تم تجربتها (قياس)</th>
                   <th className="px-6 py-4 text-xs font-extrabold text-slate-400">الفساتين المحجوزة</th>
-                  <th className="px-6 py-4 text-left text-xs font-extrabold text-slate-400">
+                  <th className="px-6 py-4 text-left text-xs font-extrabold text-slate-400 sticky left-0 bg-slate-50">
                     <SlidersHorizontal size={14} className="text-slate-400 inline-block" />
                   </th>
                 </tr>
@@ -791,7 +791,7 @@ export default function VisitsPage() {
                       <span className="text-slate-300">لا يوجد حجز</span>
                       }
                       </td>
-                      <td className="px-6 py-4 text-left">
+                      <td className={`px-6 py-4 text-left ${STICKY_ACTIONS}`}>
                         {isAdmin &&
                       <div className="flex items-center gap-2 justify-end">
                             <button
